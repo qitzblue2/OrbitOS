@@ -57,11 +57,11 @@ export class Keyring {
     const p = PROVIDERS[k.provider] || {};
     return { id: k.id, provider: k.provider, providerLabel: p.label || k.provider, label: k.label, last4: k.last4, baseUrl: k.baseUrl || p.baseUrl || '',
       enabled: k.enabled, createdAt: k.createdAt, uses: k.uses || 0, failures: k.failures || 0, lastError: k.lastError || null,
-      lastUsed: k.lastUsed || null, coolingDown: (k.cooldownUntil || 0) > Date.now() };
+      lastUsed: k.lastUsed || null, coolingDown: (k.cooldownUntil || 0) > Date.now(), kind: p.kind, model: k.model || '' };
   }
   list() { return this.data.keys.map((k) => this.public(k)); }
 
-  add({ provider, key = '', label = '', baseUrl = '' }) {
+  add({ provider, key = '', label = '', baseUrl = '', model = '' }) {
     const p = PROVIDERS[provider];
     if (!p) throw new Error(`Unknown provider: ${provider}`);
     key = String(key).trim();
@@ -74,12 +74,13 @@ export class Keyring {
     const item = {
       id: crypto.randomUUID(), provider, label: String(label || `${p.label.replace(/ \(.*\)$/, '')} ${this.data.keys.filter((k) => k.provider === provider).length + 1}`).slice(0, 60),
       enc: key ? this.encrypt(key) : null, fp, last4: key ? key.slice(-4) : '', baseUrl: baseUrl || '', enabled: true, createdAt: new Date().toISOString(),
+      model: p.askModel ? String(model || '').trim().slice(0, 200) : '',
     };
     this.data.keys.push(item);
     // If the providers ORBIT is set to use have no working key, start using this one.
     if (isChat(provider)) for (const tier of ['fast', 'reasoning']) {
       const r = this.data.routes[tier];
-      if (!this.data.keys.some((k) => k.enabled && k.provider === r.provider)) this.data.routes[tier] = { provider, model: '' };
+      if (!this.data.keys.some((k) => k.enabled && k.provider === r.provider) || item.model) this.data.routes[tier] = { provider, model: item.model || '' };
     }
     this.store.flush();
     return this.public(item);
@@ -90,6 +91,7 @@ export class Keyring {
     if (patch.label !== undefined) k.label = String(patch.label).slice(0, 60);
     if (patch.enabled !== undefined) { k.enabled = !!patch.enabled; k.cooldownUntil = 0; }
     if (patch.baseUrl !== undefined) k.baseUrl = String(patch.baseUrl);
+    if (patch.model !== undefined) k.model = String(patch.model).trim().slice(0, 200);
     this.store.save();
     return this.public(k);
   }

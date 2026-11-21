@@ -24,3 +24,4 @@ body.has-card .caption{display:none}
 .amb-line{font-size:clamp(14px,1.5vw,22px);margin-top:.3em}
 body.has-card .ambient,body.setup-mode .ambient,body.busy .ambient{opacity:0}
 body.quiet .ambient{opacity:.3}
+.proj-video{display:block;width:100%;max-height:60vh;object-fit:contain;border-radius:14px;background:#000}

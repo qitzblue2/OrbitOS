@@ -22,6 +22,15 @@ import { createPhoneSpeech } from './phone-speech.js';
 import { Spotify, SPOTIFY_REDIRECT } from './spotify.js';
 import { VoiceId, ENROLL_COUNT } from './voiceid.js';
 import { weather, geocode, hostHealth } from './features.js';
+import { VideoMaker } from './video.js';
+
+// Checks a video key without making (and paying for) a video.
+async function testVideoKey(provider, key) {
+  const check = { hf_video: ['https://huggingface.co/api/whoami-v2', { authorization: `Bearer ${key}` }], replicate: ['https://api.replicate.com/v1/account', { authorization: `Bearer ${key}` }] }[provider];
+  if (!check) return; // fal.ai has no free "who am I" call; the key is checked on the first video
+  const r = await fetch(check[0], { headers: check[1], signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw Object.assign(new Error(`key rejected (${r.status})`), { status: r.status });
+}
 
 export function createOrbit(cfg = config) {
   const settingsStore = new JsonStore(cfg.dataDir, 'settings', {
@@ -50,8 +59,9 @@ export function createOrbit(cfg = config) {
   engine.settingsSave = () => settingsStore.save();
   // Rooms: each screen/phone tells ORBIT which room it is in (Settings > This device).
   const roomOf = (c) => (c.meta?.room || '').trim();
+  const video = new VideoMaker({ dataDir: cfg.dataDir, keyring });
   engine.extras = {
-    spotify, voiceId,
+    spotify, voiceId, video, broadcast: (type, data) => broadcast(type, data),
     rooms: () => [...new Set([...uiClients].map(roomOf).filter(Boolean))],
     announce: (room, text, fromSession) => {
       let n = 0;
@@ -160,7 +170,7 @@ export function createOrbit(cfg = config) {
     'GET /api/settings': () => settings.data,
     'PATCH /api/settings': (b) => { const allowed = ['userName', 'tone', 'voice', 'wakeWord', 'proactive', 'retentionDays', 'fullControl', 'customInstructions', 'quietHours', 'projectorRoom'];
       if ('fullControl' in b) audit.write({ kind: 'security', action: b.fullControl ? 'full control ON' : 'full control off' }); for (const k of allowed) if (k in b) settings.data[k] = b[k]; settingsStore.save(); return settings.data; },
-    'GET /api/ai/providers': () => Object.fromEntries(Object.entries(PROVIDERS).map(([id, p]) => [id, { note: p.note || '', kind: p.kind, extra: p.extra ? { label: p.extra.label, placeholder: p.extra.placeholder } : null, label: p.label, keyHint: p.keyHint, keyOptional: !!p.keyOptional, needsBaseUrl: !!p.needsBaseUrl, baseUrl: p.baseUrl || '', models: p.models, vision: !!p.vision, keysUrl: p.keysUrl || '' }])),
+    'GET /api/ai/providers': () => Object.fromEntries(Object.entries(PROVIDERS).map(([id, p]) => [id, { note: p.note || '', kind: p.kind, extra: p.extra ? { label: p.extra.label, placeholder: p.extra.placeholder } : null, label: p.label, keyHint: p.keyHint, keyOptional: !!p.keyOptional, needsBaseUrl: !!p.needsBaseUrl, askModel: !!p.askModel, baseUrl: p.baseUrl || '', models: p.models, vision: !!p.vision, keysUrl: p.keysUrl || '' }])),
     'GET /api/ai/keys': () => keyring.list(),
     'GET /api/ai/models': () => brain.models(),
     'POST /api/ai/keys': (b) => { const k = keyring.add(b); audit.write({ kind: 'security', action: 'ai key added', provider: k.provider, label: k.label }); brain.warmModels(); return k; },
@@ -170,6 +180,7 @@ export function createOrbit(cfg = config) {
       const k = keyring.data.keys.find((x) => x.id === id);
       if (!k) return { ok: false, error: 'Key not found' };
       try {
+        if (PROVIDERS[k.provider].kind === 'video') { const t0 = performance.now(); await testVideoKey(k.provider, keyring.secretOf(k)); keyring.markSuccess(k); return { ok: true, ms: Math.round(performance.now() - t0), model: k.model || PROVIDERS[k.provider].models.video }; }
         if (PROVIDERS[k.provider].kind === 'voice') { const t0 = performance.now(); await testVoiceKey(k.provider, keyring.secretOf(k), k.baseUrl); keyring.markSuccess(k); return { ok: true, ms: Math.round(performance.now() - t0), model: 'voices' }; }
         const r = await brain.test(k); keyring.markSuccess(k); return r;
       }
@@ -198,6 +209,13 @@ export function createOrbit(cfg = config) {
     'POST /api/spotify/start': (b) => spotify.start(b.clientId),
     'POST /api/spotify/finish': (b) => spotify.finish(b.url),
     'DELETE /api/spotify': () => (spotify.disconnect(), spotify.status()),
+    'POST /api/video': (b) => {
+      const prompt = String(b.prompt || '').trim().slice(0, 1000);
+      if (!prompt) throw new Error('Describe the video you want.');
+      if (!video.available) throw new Error('Add a video key first (Hugging Face, fal.ai or Replicate) under AI configuration.');
+      video.make(prompt).then((v) => broadcast('video', { ...v, prompt })).catch((e) => broadcast('notify', { level: 'warn', text: `The video didn't work: ${e.message}` }));
+      return { ok: true, started: true };
+    },
     'GET /api/voiceid': () => voiceId.status(),
     'DELETE /api/voiceid': () => { voiceId.reset(); audit.write({ kind: 'security', action: 'voice ID removed' }); return voiceId.status(); },
     'PATCH /api/voiceid': (b) => { if (b.threshold >= 0.3 && b.threshold <= 0.8) { voiceId.store.data.threshold = +b.threshold; voiceId.store.save(); } return voiceId.status(); },
@@ -240,6 +258,19 @@ export function createOrbit(cfg = config) {
       }
       if (url.pathname.startsWith('/api/')) {
         if (!isAdmin(req, url)) return json(res, 401, { error: 'Unauthorized' });
+        const media = url.pathname.match(/^\/api\/media\/([a-f0-9]{16})$/);
+        if (media && req.method === 'GET') {
+          const f = video.file(media[1]);
+          if (!f || !fs.existsSync(f)) return json(res, 404, { error: 'Not found' });
+          const size = fs.statSync(f).size, range = (req.headers.range || '').match(/bytes=(\d*)-(\d*)/);
+          if (range) { // browsers stream video in pieces
+            const start = range[1] ? +range[1] : 0, end = range[2] ? Math.min(+range[2], size - 1) : size - 1;
+            res.writeHead(206, { 'content-type': 'video/mp4', 'content-range': `bytes ${start}-${end}/${size}`, 'accept-ranges': 'bytes', 'content-length': end - start + 1, 'cache-control': 'private, max-age=86400' });
+            return fs.createReadStream(f, { start, end }).pipe(res);
+          }
+          res.writeHead(200, { 'content-type': 'video/mp4', 'content-length': size, 'accept-ranges': 'bytes', 'cache-control': 'private, max-age=86400' });
+          return fs.createReadStream(f).pipe(res);
+        }
         let fn = routes[`${req.method} ${url.pathname}`], id = null;
         if (!fn) for (const [pattern, handler] of Object.entries(routes)) {
           const [method, p] = pattern.split(' ');

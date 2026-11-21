@@ -152,6 +152,9 @@ export function parseIntent(raw, now = new Date()) {
   if ((m = t.match(/^play (?:the )?(playlist|album|artist) (.+)$/))) return { type: 'spotify', action: 'play', query: m[2], kind: m[1], hint };
   if ((m = t.match(/^(?:what(?:'s| is)|which song is) (?:this song|playing|this)(?: called)?$/))) return { type: 'spotify', action: 'now' };
 
+  // Video generation ("make a video of a cat surfing")
+  if ((m = t.match(/^(?:make|create|generate|render)(?: me)? (?:a |an )?(?:short )?(?:video|clip|animation)(?: of| about| showing| where)? (.+)$/))) return { type: 'video', prompt: text.slice(t.indexOf(m[1], 8)) };
+
   // Voice ID
   if (/^(?:learn|remember|recogni[sz]e) my voice$|^(?:set up|enrol+) (?:my )?voice(?: id)?$/.test(t)) return { type: 'voiceid.enroll' };
 

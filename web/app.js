@@ -110,6 +110,7 @@ function onEvent(m) {
     case 'memory': if (m.recalled) S.memRecalled = m.recalled; refresh(); break;
     case 'devices': if (S.overview) { S.overview.devices = m.devices; if (['dashboard', 'devices', 'security'].includes(S.view)) render(); } break;
     case 'recent': if (S.overview) { S.overview.recent = m.recent; if (S.view === 'dashboard') render(); } break;
+    case 'video': S.chat.push({ role: 'video', url: m.url, prompt: m.prompt, model: m.model }); renderChat(); toast('Your video is ready.'); break;
     case 'announce': {
       wakeScreen(); const t = `${m.from ? `From the ${m.from.toLowerCase()}: ` : 'Message: '}${m.text}`;
       toast(t); voice.say(t); window.orbitBedside?.say(t); break;
@@ -587,8 +588,11 @@ const VIEWS = {
       const keys = o.aiKeys || [];
       const entries = Object.entries(P);
       const prov = h('select', { id: 'k-prov' },
-        h('optgroup', { label: 'AI models' }, entries.filter(([, p]) => p.kind !== 'voice').map(([id, p]) => h('option', { value: id }, p.label))),
+        h('optgroup', { label: 'AI models' }, entries.filter(([, p]) => p.kind !== 'voice' && p.kind !== 'video').map(([id, p]) => h('option', { value: id }, p.label))),
+        h('optgroup', { label: 'Video (make videos)' }, entries.filter(([, p]) => p.kind === 'video').map(([id, p]) => h('option', { value: id }, p.label))),
         h('optgroup', { label: 'Voices' }, entries.filter(([, p]) => p.kind === 'voice').map(([id, p]) => h('option', { value: id }, p.label))));
+      const kModel = h('input', { id: 'k-model', placeholder: 'exact model name' });
+      const modelField = h('div', { class: 'field' }, h('label', { class: 'label', for: 'k-model' }, 'Model'), kModel);
       const label = h('input', { id: 'k-label', placeholder: 'Work key' });
       const key = h('input', { id: 'k-key', type: 'password', autocomplete: 'off' });
       const base = h('input', { id: 'k-base', placeholder: 'https://example.com/v1' });
@@ -596,10 +600,14 @@ const VIEWS = {
       const baseField = h('div', { class: 'field' }, baseLabel, base);
       const help = h('a', { target: '_blank', rel: 'noopener' }, 'Get a key');
       const noteEl = h('p', { class: 'muted' });
-      const sync = () => { const p = P[prov.value]; noteEl.textContent = p.note || ''; key.placeholder = p.keyHint; baseField.hidden = !p.needsBaseUrl && !p.extra; baseLabel.textContent = p.extra ? p.extra.label : 'API base URL'; base.placeholder = p.extra ? p.extra.placeholder : 'https://example.com/v1'; help.hidden = !p.keysUrl; help.href = p.keysUrl || '#'; };
+      const sync = () => { const p = P[prov.value]; noteEl.textContent = p.note || ''; key.placeholder = p.keyHint; baseField.hidden = !p.needsBaseUrl && !p.extra; baseLabel.textContent = p.extra ? p.extra.label : 'API base URL'; base.placeholder = p.extra ? p.extra.placeholder : 'https://example.com/v1'; help.hidden = !p.keysUrl; help.href = p.keysUrl || '#'; modelField.hidden = !p.askModel; kModel.placeholder = p.models?.video ? `e.g. ${p.models.video}` : 'exact model name, e.g. llama-3.3-70b'; };
       prov.addEventListener('change', sync); sync();
       const add = async () => {
-        try { await api('POST', '/api/ai/keys', { provider: prov.value, label: label.value, key: key.value, baseUrl: base.value }); key.value = label.value = ''; toast('Key added.'); await refresh(); }
+        try {
+          if (P[prov.value].askModel && !kModel.value.trim() && !P[prov.value].models?.video) throw new Error('Type the model name this API uses.');
+          await api('POST', '/api/ai/keys', { provider: prov.value, label: label.value, key: key.value, baseUrl: base.value, model: kModel.value });
+          key.value = label.value = kModel.value = ''; toast(P[prov.value].kind === 'video' ? 'Video key added. Say "make a video of …".' : 'Key added.'); await refresh();
+        }
         catch (e) { toast(e.message, 'bad'); }
       };
       const row = (k) => {
@@ -610,7 +618,7 @@ const VIEWS = {
           toast(r.ok ? `${k.label}: works (${r.model}, ${r.ms} ms)` : `${k.label}: ${r.error}`, r.ok ? '' : 'bad'); refresh();
         } }, 'Test');
         return h('li', {}, status,
-          h('span', { class: 'grow' }, h('b', {}, k.label), h('div', { class: 'muted mono' }, `${k.providerLabel} · ${k.last4 ? `••••${k.last4}` : 'no key needed'} · used ${k.uses}×${k.failures ? ` · ${k.failures} failed` : ''}`)),
+          h('span', { class: 'grow' }, h('b', {}, k.label), h('div', { class: 'muted mono' }, `${k.providerLabel}${k.model ? ` · ${k.model}` : ''} · ${k.last4 ? `••••${k.last4}` : 'no key needed'} · used ${k.uses}×${k.failures ? ` · ${k.failures} failed` : ''}`)),
           test,
           h('button', { class: 'switch', role: 'switch', 'aria-label': `Use ${k.label}`, 'aria-checked': String(k.enabled), onclick: async () => { await api('PATCH', `/api/ai/keys/${k.id}`, { enabled: !k.enabled }); refresh(); } }),
           h('button', { class: 'btn small danger', 'aria-label': `Remove ${k.label}`, onclick: async () => { if (confirm(`Remove ${k.label}?`)) { await api('DELETE', `/api/ai/keys/${k.id}`); refresh(); } } }, 'Remove'));
@@ -618,7 +626,7 @@ const VIEWS = {
       const routeFields = (tier, title) => {
         const r = o.brain.routes[tier];
         const hasKey = (id) => keys.some((k) => k.enabled && k.provider === id);
-        const sel = h('select', { id: `r-${tier}`, 'aria-label': `${title} provider` }, Object.entries(P).filter(([, p]) => p.kind !== 'voice').map(([id, p]) => h('option', { value: id, selected: id === r.provider }, hasKey(id) ? p.label : `${p.label} (no key yet)`)));
+        const sel = h('select', { id: `r-${tier}`, 'aria-label': `${title} provider` }, Object.entries(P).filter(([, p]) => p.kind !== 'voice' && p.kind !== 'video').map(([id, p]) => h('option', { value: id, selected: id === r.provider }, hasKey(id) ? p.label : `${p.label} (no key yet)`)));
         const pickModel = h('select', { id: `ms-${tier}`, 'aria-label': `${title} model` });
         const model = h('input', { id: `m-${tier}`, 'aria-label': `${title} custom model name`, placeholder: 'exact model name' });
         const fill = (keepCurrent) => {
@@ -648,7 +656,7 @@ const VIEWS = {
           panel('Add a key',
             h('div', { class: 'field' }, h('label', { class: 'label', for: 'k-prov' }, 'Provider'), prov),
             h('div', { class: 'field' }, h('label', { class: 'label', for: 'k-key' }, 'API key'), key),
-            baseField,
+            baseField, modelField,
             h('div', { class: 'field' }, h('label', { class: 'label', for: 'k-label' }, 'Name (optional)'), label),
             noteEl,
             h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: add }, 'Add key'), help))),
@@ -705,6 +713,7 @@ function renderChat() {
   const msgs = S.chat.map((m) => {
     if (m.role === 'user') return h('div', { class: 'msg user' }, m.text);
     if (m.role === 'note') return h('div', { class: 'msg note' }, ...md(m.text));
+    if (m.role === 'video') return h('div', { class: 'msg orbit' }, h('video', { class: 'gen-video', src: `${m.url}?token=${encodeURIComponent(S.token)}`, controls: true, playsinline: true, loop: true, preload: 'metadata', 'aria-label': `Video: ${m.prompt}` }), h('div', { class: 'muted mono' }, `${m.prompt} · ${m.model}`));
     if (m.role === 'tool') return h('details', { class: `tool-step ${m.status}` },
       h('summary', {}, h('span', { class: `tag ${m.status === 'ok' ? 'ok' : m.status === 'failed' ? 'bad' : ''}` }, m.status === 'running' ? '…' : m.status === 'ok' ? '✓' : '✕'), ' ', m.summary || m.name),
       m.output ? h('pre', { class: 'cmd' }, m.output) : null);

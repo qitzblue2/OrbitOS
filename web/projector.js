@@ -98,6 +98,10 @@ function onEvent(m) {
       showCard([el('div', 'h', 'ORBIT wants to:'), el('p', null, m.summary), el('p', 'say', 'Say "approve" or "deny".')], { seconds: 0, cls: 'approve' });
       voice.say(`I need your OK to ${m.summary.replace(/^Run:/, 'run').replace(/^Write/, 'write')}. Say approve or deny.`);
       break;
+    case 'video': { // a generated video: play it on the projector, then fade back to the orb
+      const v = document.createElement('video'); v.src = `${m.url}?token=${encodeURIComponent(token)}`; v.autoplay = true; v.loop = true; v.muted = true; v.playsInline = true; v.className = 'proj-video';
+      showCard([v, el('p', 'say', m.prompt)], { seconds: 90 }); break;
+    }
     case 'announce': { const t = `${m.from ? `From the ${m.from.toLowerCase()}: ` : ''}${m.text}`; caption(t); voice.say(t); setTimeout(() => caption(''), 15000); break; }
     case 'project': if (!m.content) { hideCard(); break; } showCard(render(m.content), { seconds: m.seconds || 60 }); break;
     case 'notify': caption(m.text); if (m.speak) voice.say(m.text); setTimeout(() => caption(''), 10000); break;

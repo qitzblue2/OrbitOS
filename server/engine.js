@@ -212,6 +212,16 @@ export class Engine {
           return await sp.play(intent);
         } catch (e) { return { ok: false, say: e.message }; }
       }
+      case 'video': {
+        const vm = this.x.video;
+        if (!vm?.available) return { ok: false, say: 'To make videos, add a video key first: Hugging Face, fal.ai or Replicate, under AI configuration.' };
+        // Takes a minute or more: answer now, show the video on every screen when it is ready.
+        vm.make(intent.prompt).then((v) => {
+          this.x.broadcast?.('video', { ...v, prompt: intent.prompt });
+          this.x.broadcast?.('notify', { text: 'Your video is ready.', speak: true });
+        }).catch((e) => this.x.broadcast?.('notify', { level: 'warn', text: `The video didn't work: ${e.message}`, speak: true }));
+        return { ok: true, say: "I'm making that video. It usually takes one to three minutes; I'll show it when it's ready." };
+      }
       case 'voiceid.enroll':
         if (!this.x.voiceId) return { ok: false, say: 'Voice ID isn\'t available here.' };
         this.x.voiceId.startEnroll(ctx.sessionId);

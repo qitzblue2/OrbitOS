@@ -31,12 +31,23 @@ export const PROVIDERS = {
                 extra: { label: 'Region', placeholder: 'eastus', pattern: /^[a-z0-9]{3,30}$/ }, models: {}, keysUrl: 'https://portal.azure.com/#create/Microsoft.CognitiveServicesSpeechServices' },
   cartesia:   { label: 'Cartesia (voice)', kind: 'voice', keyHint: 'sk_car_…', keyPattern: /^[\w-]{20,}$/, models: {}, keysUrl: 'https://play.cartesia.ai/keys' },
   hume:       { label: 'Hume (voice)', kind: 'voice', keyHint: 'Hume API key', keyPattern: /^[\w-]{20,}$/, models: {}, keysUrl: 'https://platform.hume.ai/settings/keys' },
-  custom:     { label: 'Other OpenAI-compatible', kind: 'openai', baseUrl: '', keyHint: 'key', keyOptional: true, needsBaseUrl: true,
-                models: { fast: '', reasoning: '' } },
+  custom:     { label: 'Other (any API: you set the address and model)', kind: 'openai', baseUrl: '', keyHint: 'key (if the API needs one)', keyOptional: true, needsBaseUrl: true, askModel: true, vision: true,
+                models: { fast: '', reasoning: '' },
+                note: 'Works with any service that speaks the common chat API (most do: LM Studio, Together, Fireworks, Cerebras, SambaNova, vLLM, your own server…). Type the exact model name it uses.' },
+  // Video generation (text to video). Each key uses the model you type, or the suggested one.
+  hf_video:   { label: 'Hugging Face (video, small free monthly credits)', kind: 'video', keyHint: 'hf_…', keyPattern: /^hf_[\w]{20,}$/, askModel: true,
+                models: { video: 'Wan-AI/Wan2.2-TI2V-5B' }, keysUrl: 'https://huggingface.co/settings/tokens',
+                note: 'Free accounts get a small monthly credit, enough for a few short clips. Use a token with "Make calls to Inference Providers" allowed. Model: any text-to-video model on huggingface.co.' },
+  fal:        { label: 'fal.ai (video, free credits when you sign up)', kind: 'video', keyHint: 'fal key (id:secret)', keyPattern: /^[\w-]+:[\w-]+$/, askModel: true,
+                models: { video: 'fal-ai/wan/v2.2-5b/text-to-video' }, keysUrl: 'https://fal.ai/dashboard/keys',
+                note: 'Model: any fal.ai text-to-video endpoint, e.g. fal-ai/wan/v2.2-5b/text-to-video, fal-ai/kling-video/v2.1/standard/text-to-video.' },
+  replicate:  { label: 'Replicate (video)', kind: 'video', keyHint: 'r8_…', keyPattern: /^r8_[\w]{20,}$/, askModel: true,
+                models: { video: 'wan-video/wan-2.2-t2v-fast' }, keysUrl: 'https://replicate.com/account/api-tokens',
+                note: 'Pay per video (usually cents). Model: owner/name of any text-to-video model on replicate.com.' },
 };
 
 // Shown when a provider's live model list can't be fetched, and as the top picks in menus.
-export const isChat = (id) => PROVIDERS[id] && PROVIDERS[id].kind !== 'voice';
+export const isChat = (id) => PROVIDERS[id] && PROVIDERS[id].kind !== 'voice' && PROVIDERS[id].kind !== 'video';
 
 export const SUGGESTED = {
   anthropic: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-1'],

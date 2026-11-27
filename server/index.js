@@ -216,6 +216,17 @@ export function createOrbit(cfg = config) {
       video.make(prompt).then((v) => broadcast('video', { ...v, prompt })).catch((e) => broadcast('notify', { level: 'warn', text: `The video didn't work: ${e.message}` }));
       return { ok: true, started: true };
     },
+    // What's going on with this machine (the Pi): services, health and recent logs, to copy and send for help.
+    'GET /api/diagnostics': async () => {
+      const { execFile } = await import('node:child_process');
+      const sh = (cmd, args) => new Promise((r) => execFile(cmd, args, { timeout: 5000, maxBuffer: 2e6 }, (e, out, err) => r(String(out || err || e?.message || '').trim())));
+      const units = ['orbit', 'orbit-kiosk', 'orbit-companion', 'orbit-hotkey'];
+      const states = await Promise.all(units.map(async (u) => `${u}: ${await sh('systemctl', ['is-active', u])}`));
+      const logs = await sh('journalctl', ['--no-pager', '-o', 'short-iso', '-n', '150', ...units.flatMap((u) => ['-u', u])]);
+      const h = await hostHealth().catch(() => null);
+      const redact = (t) => t.replace(/token=[\w-]+/g, 'token=•••').replace(/(sk|gsk|hf|r8|xai)[-_][\w-]{8,}/g, '$1-•••');
+      return { at: new Date().toISOString(), version: VERSION, services: states, health: h, brain: brain.status().provider, speech: phoneSpeech.available(), logs: redact(logs || 'No logs available (not running under systemd).') };
+    },
     'GET /api/voiceid': () => voiceId.status(),
     'DELETE /api/voiceid': () => { voiceId.reset(); audit.write({ kind: 'security', action: 'voice ID removed' }); return voiceId.status(); },
     'PATCH /api/voiceid': (b) => { if (b.threshold >= 0.3 && b.threshold <= 0.8) { voiceId.store.data.threshold = +b.threshold; voiceId.store.save(); } return voiceId.status(); },

@@ -695,7 +695,7 @@ const VIEWS = {
           return h('div', { class: 'field' }, h('label', { class: 'label', for: 'room' }, 'Room'), i, h('div', { class: 'muted' }, 'Lets you say "tell the bedroom dinner\'s ready". When several devices hear you, the closest one answers.')); })(),
         h('p', { class: 'muted' }, 'Sign out of ORBIT on this browser or phone. To use it again you\'ll need a new pairing code (or the access token).'),
         h('button', { class: 'btn danger', onclick: () => { if (!confirm('Sign out on this device?')) return; try { localStorage.removeItem('orbit.token'); } catch {} location.hash = 'dashboard'; location.reload(); } }, 'Sign out')),
-      panelVoiceId(),
+      panelVoiceId(), panelDiagnostics(),
       panel('Full control',
         h('div', { class: 'perm' }, h('span', {}, 'Let the AI run commands and edit files anywhere without asking', h('div', { class: 'muted' }, 'Off (recommended): ORBIT asks before every command or file change, and only uses ORBIT Workspace, Documents and Desktop. On: it acts on its own, in any folder. Everything is still recorded in the audit log below.')),
           (() => { const b = h('button', { class: 'switch', role: 'switch', 'aria-label': 'Full control', 'aria-checked': String(!!o.settings.fullControl) }); b.addEventListener('click', async () => {
@@ -776,6 +776,19 @@ function panelSpotify() {
   };
   draw();
   return panel('Spotify', body);
+}
+function panelDiagnostics() {
+  const out = h('pre', { class: 'cmd diag', hidden: true });
+  const run = async () => {
+    out.hidden = false; out.textContent = 'Collecting…';
+    const d = await api('GET', '/api/diagnostics').catch((e) => ({ error: e.message }));
+    out.textContent = d.error ? d.error : [`ORBIT ${d.version} · ${d.at}`, ...d.services, `AI: ${d.brain} · speech engine: ${d.speech ? 'installed' : 'missing'}`,
+      d.health ? `Temp ${d.health.temperature ?? '?'} °C · CPU ${d.health.load}% · memory ${d.health.memoryUsed}%${d.health.throttled || d.health.overheating ? ' · THROTTLING' : ''}${d.health.underVoltage ? ' · POWER TOO WEAK' : ''}` : '', '', d.logs].join('\n');
+  };
+  return panel('Diagnostics',
+    h('p', { class: 'muted' }, 'If ORBIT freezes or won\'t respond, open this from your phone or computer, press Collect, then Copy and send it for help. Keys and tokens are hidden.'),
+    h('div', { class: 'row' }, h('button', { class: 'btn', onclick: run }, 'Collect'), h('button', { class: 'btn', onclick: async () => { try { await navigator.clipboard.writeText(out.textContent); toast('Copied.'); } catch { toast('Select the text and copy it.', 'warn'); } } }, 'Copy')),
+    out);
 }
 function panelVoiceId() {
   const body = h('div', { class: 'stack' });

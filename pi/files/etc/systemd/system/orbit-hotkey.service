@@ -2,6 +2,7 @@
 Description=ORBIT Ctrl+Shift+Delete console shortcut
 
 [Service]
+# Ctrl+Alt+Delete opens the console instead of rebooting (ctrl-alt-del.target is masked at install).
 ExecStart=/usr/local/bin/orbit-hotkey
 Restart=always
 RestartSec=3

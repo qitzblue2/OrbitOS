@@ -18,6 +18,8 @@ chmod +x /usr/local/bin/orbit-*
 (cd /opt/orbit && npm ci --omit=dev --no-audit --no-fund && node app/models.js)
 systemctl daemon-reload
 systemctl enable orbit-hotkey >/dev/null 2>&1 || true
+systemctl mask ctrl-alt-del.target >/dev/null 2>&1 || true
+usermod -aG systemd-journal orbitd 2>/dev/null || true
 systemctl restart orbit orbit-companion orbit-kiosk
 systemctl restart orbit-hotkey || true
 echo "==> ORBIT updated."

@@ -1,18 +1,23 @@
 #!/usr/bin/python3
-# Ctrl+Shift+Delete on any keyboard toggles between the ORBIT screen (tty1) and a text console (tty2).
+# Ctrl+Alt+Delete, Ctrl+Shift+Delete or Ctrl+Alt+T on any keyboard toggles between the ORBIT screen
+# (tty1) and a text console (tty2). Ctrl+Alt+Delete no longer reboots the Pi (see orbit-hotkey.service).
 import glob, os, select, struct, subprocess, time
 FMT = 'llHHi'; SZ = struct.calcsize(FMT)
-CTRL, SHIFT, DEL = {29, 97}, {42, 54}, 111
+CTRL, SHIFT, ALT, DEL, T = {29, 97}, {42, 54}, {56, 100}, 111, 20
 down, fds, last_scan = set(), {}, 0
 def scan():
     for p in glob.glob('/dev/input/event*'):
         if p not in fds.values():
             try: fds[os.open(p, os.O_RDONLY | os.O_NONBLOCK)] = p
             except OSError: pass
+def active_vt():
+    try: return open('/sys/class/tty/tty0/active').read().strip()  # e.g. "tty1"; works without a terminal
+    except OSError: return ''
 def toggle():
-    try: cur = subprocess.run(['fgconsole'], capture_output=True, text=True).stdout.strip()
-    except Exception: cur = ''
-    subprocess.run(['chvt', '1' if cur == '2' else '2'])
+    target = '1' if active_vt() == 'tty2' else '2'
+    print(f'switching to tty{target}', flush=True)
+    subprocess.run(['chvt', target])
+print('orbit-hotkey ready: Ctrl+Alt+Delete / Ctrl+Shift+Delete / Ctrl+Alt+T', flush=True)
 while True:
     if time.time() - last_scan > 5: scan(); last_scan = time.time()
     r, _, _ = select.select(list(fds), [], [], 5)
@@ -25,4 +30,4 @@ while True:
             if val == 0: down.discard(code)
             elif val == 1:
                 down.add(code)
-                if code == DEL and down & CTRL and down & SHIFT: toggle()
+                if down & CTRL and ((code == DEL and down & (SHIFT | ALT)) or (code == T and down & ALT)): toggle()

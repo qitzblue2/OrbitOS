@@ -179,3 +179,4 @@ pre.cmd{margin:0;padding:12px;border-radius:var(--r1);background:#020610;border:
 .bedside-hint{position:absolute;bottom:22px;color:#2a2a30;font-size:12px}
 @media (prefers-reduced-motion:reduce){.bedside-orb{transition:none}}
 .gen-video{display:block;width:100%;max-width:560px;border-radius:12px;background:#000;margin-bottom:6px}
+.diag{max-height:420px;overflow:auto;white-space:pre-wrap;font-size:12px}

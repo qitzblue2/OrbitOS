@@ -43,8 +43,8 @@ const worthShowing = (t) => t.length > 160 || /```|\n\s*[-*•\d]/.test(t);
 
 function setState(s) {
   core.setState(s); document.body.classList.toggle('busy', s !== 'idle');
-  Core.paused = false; clearTimeout(idleTimer);
-  if (s === 'idle') idleTimer = setTimeout(() => { Core.paused = true; }, 120000); // rest the GPU when nothing happens
+  // The orb keeps moving slowly at rest (about 8 frames a second, light on the Pi); it never freezes.
+  Core.paused = false;
 }
 
 // ---- setup: an AI key first ----

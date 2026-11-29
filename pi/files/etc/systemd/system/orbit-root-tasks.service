@@ -1,0 +1,6 @@
+[Unit]
+Description=Run an ORBIT dashboard admin request
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/orbit-root-tasks

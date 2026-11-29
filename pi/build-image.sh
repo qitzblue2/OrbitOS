@@ -53,6 +53,8 @@ cp -r "$HERE/files/." "$ROOT/"
 echo "==> Installing inside the image (this takes a while under emulation)"
 chroot "$ROOT" /bin/bash /opt/orbit/pi/setup-in-image.sh
 
+echo "==> Check: the console login exists"
+chroot "$ROOT" /bin/bash -c 'getent passwd orbit | grep -q ":/bin/bash$" && passwd -S orbit | grep -q " P "' || { echo "orbit login missing"; exit 1; }
 echo "==> Smoke test: ORBIT starts inside the image"
 chroot "$ROOT" /bin/bash -c 'cd /opt/orbit && ORBIT_DATA_DIR=/tmp/orbit-smoke ORBIT_PORT=7799 timeout 60 node server/index.js >/tmp/smoke.log 2>&1 & for i in $(seq 1 50); do curl -fs http://127.0.0.1:7799/api/health && exit 0; sleep 1; done; cat /tmp/smoke.log; exit 1'
 rm -rf "$ROOT/tmp/orbit-smoke" "$ROOT/tmp/smoke.log"

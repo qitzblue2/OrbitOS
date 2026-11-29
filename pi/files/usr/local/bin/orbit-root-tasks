@@ -1,0 +1,12 @@
+#!/bin/sh
+# Runs jobs the dashboard asks for that need admin rights: "update" (newest ORBIT) and "password"
+# (console login password). The ORBIT server drops a request file; this runs it as root once.
+REQ=/var/lib/orbit/root-task
+[ -s "$REQ" ] || exit 0
+TASK=$(head -n1 "$REQ"); ARG=$(sed -n 2p "$REQ"); rm -f "$REQ"
+LOG=/var/lib/orbit/root-task.log
+case "$TASK" in
+  update) echo "started $(date -Is)" > "$LOG"; /usr/local/bin/orbit-update >> "$LOG" 2>&1 && echo "done" >> "$LOG" || echo "failed" >> "$LOG" ;;
+  password) echo "$ARG" | grep -Eq '^\$6\$[./A-Za-z0-9$]+$' && echo "orbit:$ARG" | chpasswd -e && echo "password changed $(date -Is)" > "$LOG" ;;
+esac
+chown orbitd:orbitd "$LOG" 2>/dev/null; true

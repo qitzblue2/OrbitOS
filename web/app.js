@@ -695,7 +695,7 @@ const VIEWS = {
           return h('div', { class: 'field' }, h('label', { class: 'label', for: 'room' }, 'Room'), i, h('div', { class: 'muted' }, 'Lets you say "tell the bedroom dinner\'s ready". When several devices hear you, the closest one answers.')); })(),
         h('p', { class: 'muted' }, 'Sign out of ORBIT on this browser or phone. To use it again you\'ll need a new pairing code (or the access token).'),
         h('button', { class: 'btn danger', onclick: () => { if (!confirm('Sign out on this device?')) return; try { localStorage.removeItem('orbit.token'); } catch {} location.hash = 'dashboard'; location.reload(); } }, 'Sign out')),
-      panelVoiceId(), panelDiagnostics(),
+      panelVoiceId(), panelSystem(), panelDiagnostics(),
       panel('Full control',
         h('div', { class: 'perm' }, h('span', {}, 'Let the AI run commands and edit files anywhere without asking', h('div', { class: 'muted' }, 'Off (recommended): ORBIT asks before every command or file change, and only uses ORBIT Workspace, Documents and Desktop. On: it acts on its own, in any folder. Everything is still recorded in the audit log below.')),
           (() => { const b = h('button', { class: 'switch', role: 'switch', 'aria-label': 'Full control', 'aria-checked': String(!!o.settings.fullControl) }); b.addEventListener('click', async () => {
@@ -776,6 +776,22 @@ function panelSpotify() {
   };
   draw();
   return panel('Spotify', body);
+}
+function panelSystem() {
+  const body = h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Loading…'));
+  api('GET', '/api/system').then((st) => {
+    if (!st.piOs) { body.closest('.panel')?.remove(); return; }
+    const log = h('pre', { class: 'cmd diag', hidden: !st.last }, st.last);
+    const pw = h('input', { id: 'sys-pw', type: 'password', autocomplete: 'new-password', placeholder: 'new console password' });
+    const watch = () => { let n = 0; const t = setInterval(async () => { const s2 = await api('GET', '/api/system').catch(() => null); if (s2?.last) { log.hidden = false; log.textContent = s2.last; } if (++n > 120 || /\b(done|failed)\b/.test(s2?.last || '')) clearInterval(t); }, 5000); };
+    body.replaceChildren(
+      h('p', { class: 'muted' }, 'Update ORBIT OS on this Raspberry Pi to the newest version. Your keys, settings and memory are kept. Takes a few minutes; the projector restarts at the end.'),
+      h('button', { class: 'btn primary', onclick: async () => { if (!confirm('Update ORBIT now?')) return; await api('POST', '/api/system/update'); toast('Updating… this takes a few minutes.'); log.hidden = false; log.textContent = 'Starting…'; watch(); } }, 'Update ORBIT'),
+      log,
+      h('div', { class: 'field' }, h('label', { class: 'label', for: 'sys-pw' }, 'Console password (user "orbit", for Ctrl+Alt+Delete)'), pw),
+      h('button', { class: 'btn', onclick: async () => { try { await api('POST', '/api/system/password', { password: pw.value }); pw.value = ''; toast('Password set. Log in as "orbit" with it.'); } catch (e) { toast(e.message, 'bad'); } } }, 'Set password'));
+  }).catch(() => body.closest('.panel')?.remove());
+  return panel('ORBIT OS (Raspberry Pi)', body);
 }
 function panelDiagnostics() {
   const out = h('pre', { class: 'cmd diag', hidden: true });

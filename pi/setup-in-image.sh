@@ -22,6 +22,10 @@ npm ci --omit=dev --no-audit --no-fund
 node app/models.js
 chown -R root:root /opt/orbit
 
+# Your login (console, Ctrl+Alt+Delete): user "orbit", password "orbit". Created first so it is the
+# Pi's main user (uid 1000); Raspberry Pi OS's first-boot rename then has nothing else to rename.
+id orbit >/dev/null 2>&1 || useradd -m -u 1000 -s /bin/bash -G sudo,adm,video,audio,input,plugdev,netdev,dialout orbit 2>/dev/null || useradd -m -s /bin/bash -G sudo orbit
+echo 'orbit:orbit' | chpasswd
 # "orbitd" runs the ORBIT server; "orbitui" shows it on the screen (no password, no login shell use).
 id orbitd >/dev/null 2>&1 || useradd --system --home /var/lib/orbit --shell /usr/sbin/nologin orbitd
 mkdir -p /var/lib/orbit && chown orbitd:orbitd /var/lib/orbit && chmod 750 /var/lib/orbit
@@ -34,9 +38,10 @@ usermod -aG audio orbitagent
 usermod -aG bluetooth,video orbitagent 2>/dev/null || true
 mkdir -p /var/lib/systemd/linger && touch /var/lib/systemd/linger/orbitui   # sound (PipeWire) for the screen
 
-# First-boot login so Raspberry Pi OS doesn't stop at its setup wizard (which would cover ORBIT):
-# user "orbit", password "orbit". Raspberry Pi Imager's settings replace it with your own.
+# Tell Raspberry Pi OS the first user already exists, so its setup wizard never covers ORBIT.
+# (If you set a username/password in Raspberry Pi Imager's settings, those are used instead.)
 [ -f /boot/firmware/userconf.txt ] || echo "orbit:$(openssl passwd -6 orbit)" > /boot/firmware/userconf.txt
+systemctl enable orbit-root-tasks.path
 
 systemctl mask ctrl-alt-del.target || true
 usermod -aG systemd-journal orbitd 2>/dev/null || true

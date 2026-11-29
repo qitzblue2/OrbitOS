@@ -227,6 +227,28 @@ export function createOrbit(cfg = config) {
       const redact = (t) => t.replace(/token=[\w-]+/g, 'token=•••').replace(/(sk|gsk|hf|r8|xai)[-_][\w-]{8,}/g, '$1-•••');
       return { at: new Date().toISOString(), version: VERSION, services: states, health: h, brain: brain.status().provider, speech: phoneSpeech.available(), logs: redact(logs || 'No logs available (not running under systemd).') };
     },
+    // ORBIT OS on a Raspberry Pi: update and console password from the dashboard (no terminal needed).
+    // A root helper (orbit-root-tasks) picks up the request file.
+    'GET /api/system': () => {
+      const log = path.join(cfg.dataDir, 'root-task.log');
+      return { piOs: fs.existsSync('/usr/local/bin/orbit-root-tasks'), last: fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').slice(-12).join('\n') : '' };
+    },
+    'POST /api/system/update': () => {
+      if (!fs.existsSync('/usr/local/bin/orbit-root-tasks')) throw new Error('Only available on ORBIT OS for Raspberry Pi.');
+      fs.writeFileSync(path.join(cfg.dataDir, 'root-task'), 'update\n');
+      audit.write({ kind: 'security', action: 'update requested' });
+      return { ok: true };
+    },
+    'POST /api/system/password': async (b) => {
+      if (!fs.existsSync('/usr/local/bin/orbit-root-tasks')) throw new Error('Only available on ORBIT OS for Raspberry Pi.');
+      const pw = String(b.password || '');
+      if (pw.length < 4 || pw.length > 64 || /[\r\n]/.test(pw)) throw new Error('Use 4 to 64 characters.');
+      const { execFile } = await import('node:child_process');
+      const hashed = await new Promise((res, rej) => { const c = execFile('openssl', ['passwd', '-6', '-stdin'], (e, out) => (e ? rej(e) : res(String(out).trim()))); c.stdin.end(pw); });
+      fs.writeFileSync(path.join(cfg.dataDir, 'root-task'), `password\n${hashed}\n`, { mode: 0o600 });
+      audit.write({ kind: 'security', action: 'console password changed' });
+      return { ok: true };
+    },
     'GET /api/voiceid': () => voiceId.status(),
     'DELETE /api/voiceid': () => { voiceId.reset(); audit.write({ kind: 'security', action: 'voice ID removed' }); return voiceId.status(); },
     'PATCH /api/voiceid': (b) => { if (b.threshold >= 0.3 && b.threshold <= 0.8) { voiceId.store.data.threshold = +b.threshold; voiceId.store.save(); } return voiceId.status(); },

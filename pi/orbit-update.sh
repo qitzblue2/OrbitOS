@@ -19,6 +19,7 @@ chmod +x /usr/local/bin/orbit-*
 systemctl daemon-reload
 systemctl enable orbit-hotkey >/dev/null 2>&1 || true
 systemctl mask ctrl-alt-del.target >/dev/null 2>&1 || true
+systemctl enable --now orbit-root-tasks.path >/dev/null 2>&1 || true
 usermod -aG systemd-journal orbitd 2>/dev/null || true
 systemctl restart orbit orbit-companion orbit-kiosk
 systemctl restart orbit-hotkey || true

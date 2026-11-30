@@ -23,6 +23,7 @@ import { Spotify, SPOTIFY_REDIRECT } from './spotify.js';
 import { VoiceId, ENROLL_COUNT } from './voiceid.js';
 import { weather, geocode, hostHealth } from './features.js';
 import { VideoMaker } from './video.js';
+import { Network } from './network.js';
 
 // Checks a video key without making (and paying for) a video.
 async function testVideoKey(provider, key) {
@@ -60,8 +61,10 @@ export function createOrbit(cfg = config) {
   // Rooms: each screen/phone tells ORBIT which room it is in (Settings > This device).
   const roomOf = (c) => (c.meta?.room || '').trim();
   const video = new VideoMaker({ dataDir: cfg.dataDir, keyring });
+  const network = new Network(cfg.dataDir);
+  const netTimer = setInterval(() => network.status().catch(() => {}), 60000); netTimer.unref?.(); // keeps the data counter current
   engine.extras = {
-    spotify, voiceId, video, broadcast: (type, data) => broadcast(type, data),
+    spotify, voiceId, video, network, broadcast: (type, data) => broadcast(type, data),
     rooms: () => [...new Set([...uiClients].map(roomOf).filter(Boolean))],
     announce: (room, text, fromSession) => {
       let n = 0;
@@ -89,7 +92,7 @@ export function createOrbit(cfg = config) {
     return h.digest('hex').slice(0, 10);
   })();
   const stamp = (text, ext) => (ext === '.html'
-    ? text.replace(/(src|href)="((?:app|core|voice|overlay|projector|remote-speech)\.js|app\.css|overlay\.css|projector\.css|manifest\.webmanifest)"/g, `$1="$2?v=${VERSION}"`)
+    ? text.replace(/(src|href)="((?:app|core|voice|overlay|projector|remote-speech|internet)\.js|app\.css|overlay\.css|projector\.css|manifest\.webmanifest)"/g, `$1="$2?v=${VERSION}"`)
     : ext === '.js' ? text.replace(/(from\s+|import\(\s*|addModule\(\s*|register\(\s*)'(\.\/)?([\w-]+\.js)'/g, `$1'./$3?v=${VERSION}'`).replace("'orbit-shell-v2'", `'orbit-shell-${VERSION}'`) : text);
   const MIME = { '.png': 'image/png', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
   const safeEq = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
@@ -249,6 +252,10 @@ export function createOrbit(cfg = config) {
       audit.write({ kind: 'security', action: 'console password changed' });
       return { ok: true };
     },
+    // ORBIT Internet: mobile data and hotspot.
+    'GET /api/internet': () => network.status(),
+    'POST /api/internet/mobile': async (b) => { const r = await network.setMobile(!!b.on); audit.write({ kind: 'network', action: `mobile data ${b.on ? 'on' : 'off'}` }); return { ...r, status: await network.status() }; },
+    'POST /api/internet/hotspot': async (b) => { const r = await network.setHotspot({ on: !!b.on, ssid: b.ssid, password: b.password }); audit.write({ kind: 'network', action: `hotspot ${b.on ? 'on' : 'off'}` }); return { ...r, status: await network.status() }; },
     'GET /api/voiceid': () => voiceId.status(),
     'DELETE /api/voiceid': () => { voiceId.reset(); audit.write({ kind: 'security', action: 'voice ID removed' }); return voiceId.status(); },
     'PATCH /api/voiceid': (b) => { if (b.threshold >= 0.3 && b.threshold <= 0.8) { voiceId.store.data.threshold = +b.threshold; voiceId.store.save(); } return voiceId.status(); },
@@ -477,7 +484,7 @@ export function createOrbit(cfg = config) {
   return {
     setPhoneAccess, server, engine, devices, memory, automations, brain, keyring,
     listen: (port = cfg.port, host = cfg.host) => new Promise((r) => server.listen(port, host, () => r(server.address()))),
-    close: () => { if (phoneAccess.server) phoneAccess.server.close(); clearInterval(heartbeat); clearInterval(reminderTimer); clearInterval(hostTimer); for (const c of wss.clients) c.terminate(); return new Promise((r) => server.close(r)); },
+    close: () => { if (phoneAccess.server) phoneAccess.server.close(); clearInterval(heartbeat); clearInterval(reminderTimer); clearInterval(hostTimer); clearInterval(netTimer); for (const c of wss.clients) c.terminate(); return new Promise((r) => server.close(r)); },
   };
 }
 

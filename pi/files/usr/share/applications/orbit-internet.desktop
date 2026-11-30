@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=ORBIT Internet
+Comment=Mobile data and hotspot
+Exec=/usr/local/bin/orbit-open internet
+Icon=network-wireless
+Categories=Settings;Network;

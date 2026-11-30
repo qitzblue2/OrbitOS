@@ -222,6 +222,14 @@ export class Engine {
         }).catch((e) => this.x.broadcast?.('notify', { level: 'warn', text: `The video didn't work: ${e.message}`, speak: true }));
         return { ok: true, say: "I'm making that video. It usually takes one to three minutes; I'll show it when it's ready." };
       }
+      case 'net.mobile': case 'net.hotspot': case 'net.usage': {
+        const n = this.x.network; if (!n) return { ok: false, say: 'Internet controls are not available here.' };
+        try {
+          if (intent.type === 'net.usage') { const s = await n.status(); return { ok: true, say: `You've used ${s.usage.gb} gigabytes of mobile data this month.` }; }
+          const r = intent.type === 'net.mobile' ? await n.setMobile(intent.on) : await n.setHotspot({ on: intent.on });
+          return { ok: true, say: r.note };
+        } catch (e) { return { ok: false, say: e.message }; }
+      }
       case 'voiceid.enroll':
         if (!this.x.voiceId) return { ok: false, say: 'Voice ID isn\'t available here.' };
         this.x.voiceId.startEnroll(ctx.sessionId);

@@ -7,9 +7,18 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/.." && pwd)"
 WORK="${WORK:-$REPO/pi/work}"
-BASE_URL="${BASE_URL:-https://downloads.raspberrypi.com/raspios_lite_arm64_latest}"
+# VARIANT=projector (default): Lite, boots straight into the ORBIT projector (JARVIS mode).
+# VARIANT=desktop: the full Raspberry Pi desktop (Wi-Fi, Bluetooth, settings, browser) with the ORBIT
+#                  and ORBIT Internet apps.
+VARIANT="${VARIANT:-projector}"
+if [ "$VARIANT" = desktop ]; then
+  BASE_URL="${BASE_URL:-https://downloads.raspberrypi.com/raspios_arm64_latest}"
+  OUT="${OUT:-$REPO/pi/orbit-desktop-pi4.img}"
+else
+  BASE_URL="${BASE_URL:-https://downloads.raspberrypi.com/raspios_lite_arm64_latest}"
+  OUT="${OUT:-$REPO/pi/orbit-os-pi4.img}"
+fi
 EXTRA_MB="${EXTRA_MB:-3500}"
-OUT="${OUT:-$REPO/pi/orbit-os-pi4.img}"
 
 [ "$(id -u)" = 0 ] || { echo "Run with sudo"; exit 1; }
 apt-get update -qq
@@ -23,9 +32,9 @@ systemctl restart systemd-binfmt 2>/dev/null || update-binfmts --enable qemu-aar
 ls /proc/sys/fs/binfmt_misc/ | grep -q aarch64 || { echo "arm64 emulation isn't registered"; exit 1; }
 mkdir -p "$WORK"
 
-echo "==> Downloading Raspberry Pi OS Lite (64-bit)"
-[ -f "$WORK/base.img.xz" ] || curl -fsSL "$BASE_URL" -o "$WORK/base.img.xz"
-xz -dc "$WORK/base.img.xz" > "$OUT"
+echo "==> Downloading Raspberry Pi OS ($VARIANT, 64-bit)"
+[ -f "$WORK/base-$VARIANT.img.xz" ] || curl -fsSL "$BASE_URL" -o "$WORK/base-$VARIANT.img.xz"
+xz -dc "$WORK/base-$VARIANT.img.xz" > "$OUT"
 
 echo "==> Making room for ORBIT (+${EXTRA_MB} MB)"
 truncate -s +"${EXTRA_MB}M" "$OUT"
@@ -51,7 +60,7 @@ rsync -a --delete --exclude node_modules --exclude models --exclude release --ex
 cp -r "$HERE/files/." "$ROOT/"
 
 echo "==> Installing inside the image (this takes a while under emulation)"
-chroot "$ROOT" /bin/bash /opt/orbit/pi/setup-in-image.sh
+chroot "$ROOT" /usr/bin/env VARIANT="$VARIANT" /bin/bash /opt/orbit/pi/setup-in-image.sh
 
 echo "==> Check: the console login exists"
 chroot "$ROOT" /bin/bash -c 'getent passwd orbit | grep -q ":/bin/bash$" && passwd -S orbit | grep -q " P "' || { echo "orbit login missing"; exit 1; }

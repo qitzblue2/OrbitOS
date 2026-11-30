@@ -112,9 +112,10 @@ export function parseIntent(raw, now = new Date()) {
   if ((m = t.match(/^(?:start|activate|run|launch|begin|enable) (?:my |the )?(.+?) (?:mode|setup|routine|scene|workflow|environment)$/)))
     return { type: 'routine', name: m[1].trim() };
 
-  // Smart home lights
-  if ((m = t.match(/^(?:turn|switch) (on|off) (?:all )?(?:the |my )?lights?(?: in (?:the |my )?(.+))?$/)) ||
-      (m = t.match(/^(?:turn|switch) (?:all )?(?:the |my )?(?:(.+?) )?lights? (on|off)$/))) {
+  // Smart home lights (matched on the whole sentence: "turn on the lights" is not "on the <device>")
+  const tl = clean.toLowerCase();
+  if ((m = tl.match(/^(?:turn|switch) (on|off) (?:all )?(?:the |my )?lights?(?: in (?:the |my )?(.+))?$/)) ||
+      (m = tl.match(/^(?:turn|switch) (?:all )?(?:the |my )?(?:(.+?) )?lights? (on|off)$/))) {
     const on = m[1] === 'on' || m[2] === 'on';
     const area = [m[1], m[2]].find((x) => x && x !== 'on' && x !== 'off') || null;
     return { type: 'home.lights', on, area };
@@ -154,6 +155,11 @@ export function parseIntent(raw, now = new Date()) {
 
   // Video generation ("make a video of a cat surfing")
   if ((m = t.match(/^(?:make|create|generate|render)(?: me)? (?:a |an )?(?:short )?(?:video|clip|animation)(?: of| about| showing| where)? (.+)$/))) return { type: 'video', prompt: text.slice(t.indexOf(m[1], 8)) };
+
+  // ORBIT Internet
+  if ((m = t.match(/^(?:turn|switch|put) (on|off) (?:the |my )?(?:mobile data|4g|5g|sim(?: card)?|mobile internet|cellular(?: data)?)$/)) || (m = t.match(/^(?:turn|switch) (?:the |my )?(?:mobile data|4g|mobile internet) (on|off)$/))) return { type: 'net.mobile', on: m[1] === 'on' };
+  if ((m = t.match(/^(?:turn|switch|put) (on|off) (?:the |my )?(?:wi-?fi )?hotspot$/)) || (m = t.match(/^(?:turn|switch) (?:the |my )?(?:wi-?fi )?hotspot (on|off)$/)) || (m = t.match(/^(start|stop) (?:the |my )?(?:wi-?fi )?hotspot$/))) return { type: 'net.hotspot', on: m[1] === 'on' || m[1] === 'start' };
+  if (/^how much (?:mobile )?data (?:have i|did i|i've) used(?: this month)?$|^(?:mobile )?data usage$/.test(t)) return { type: 'net.usage' };
 
   // Voice ID
   if (/^(?:learn|remember|recogni[sz]e) my voice$|^(?:set up|enrol+) (?:my )?voice(?: id)?$/.test(t)) return { type: 'voiceid.enroll' };

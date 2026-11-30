@@ -1,0 +1,10 @@
+#!/bin/sh
+# Opens an ORBIT app window: "orbit-open" (dashboard) or "orbit-open internet" (ORBIT Internet).
+TOKEN=$(cat /var/lib/orbit/admin-token 2>/dev/null)
+[ -n "$TOKEN" ] || { zenity --error --text="ORBIT is still starting. Try again in a moment." 2>/dev/null; exit 1; }
+BROWSER=$(command -v chromium-browser || command -v chromium)
+case "$1" in
+  internet) URL="http://127.0.0.1:7777/internet.html#token=$TOKEN"; SIZE=520,760 ;;
+  *) URL="http://127.0.0.1:7777/#dashboard?token=$TOKEN"; SIZE=1200,820 ;;
+esac
+exec "$BROWSER" --app="$URL" --window-size=$SIZE --use-fake-ui-for-media-stream --user-data-dir="$HOME/.config/orbit-app"

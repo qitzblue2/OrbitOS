@@ -74,3 +74,9 @@ test('spoken maths is answered locally', async () => {
   assert.equal(parseIntent('what is the capital of france'), null);
   assert.equal(parseIntent('turn off the lights and the tv')?.math, undefined);
 });
+
+test('"turn on the lights" is a light command, not a device called "the lights"', () => {
+  assert.deepEqual(parseIntent('turn on the lights'), { type: 'home.lights', on: true, area: null });
+  assert.equal(parseIntent('turn on mobile data').type, 'net.mobile');
+  assert.equal(parseIntent('start the hotspot').on, true);
+});

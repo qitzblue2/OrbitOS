@@ -10,6 +10,16 @@ on:
 
 jobs:
   image:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: projector   # boots into the ORBIT projector (JARVIS mode)
+            artifact: ORBIT-OS-Pi4
+            file: pi/orbit-os-pi4.img.xz
+          - variant: desktop     # full Raspberry Pi desktop + ORBIT and ORBIT Internet apps
+            artifact: ORBIT-Desktop-Pi4
+            file: pi/orbit-desktop-pi4.img.xz
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -17,11 +27,11 @@ jobs:
       - name: Free disk space
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
       - name: Build the image
-        run: sudo bash pi/build-image.sh
+        run: sudo VARIANT=${{ matrix.variant }} bash pi/build-image.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: ORBIT-OS-Pi4
-          path: pi/orbit-os-pi4.img.xz
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.file }}
           compression-level: 0
           retention-days: 14
           if-no-files-found: error

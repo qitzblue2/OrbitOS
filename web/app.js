@@ -519,6 +519,7 @@ const VIEWS = {
       panel('Smart home', h('ul', { class: 'list' },
         h('li', {}, h('span', { class: `dot ${o.home.simulated ? '' : 'on'}` }), h('span', { class: 'grow' }, o.home.name), o.home.simulated ? h('span', { class: 'tag bad' }, 'simulated') : h('span', { class: 'tag ok' }, 'connected'))),
         h('p', { class: 'muted' }, 'Set HOME_ASSISTANT_URL and HOME_ASSISTANT_TOKEN (recommended, covers Hue, plugs, thermostats, sensors and cameras) or HUE_BRIDGE_IP and HUE_USERNAME in the server .env, then restart.')),
+      panel('ORBIT Internet', h('p', { class: 'muted' }, 'Mobile data (4G stick) on or off, and a Wi-Fi hotspot with your own name and password.'), h('a', { class: 'btn primary', href: `internet.html#token=${encodeURIComponent(S.token)}`, target: '_blank', rel: 'noopener' }, 'Open ORBIT Internet')),
       panelLocation(o), panelQuiet(o), panelSpotify(),
       panel('Try it', h('div', { class: 'row' }, ['turn off all the lights', 'set the bedroom lights to 30 percent', "what's the temperature in my room", 'activate movie mode', 'good morning'].map((c) => h('button', { class: 'btn small', onclick: () => utter(c) }, c)))));
   },

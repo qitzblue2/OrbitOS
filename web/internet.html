@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ORBIT Internet</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="app.css">
+<script type="module" src="internet.js"></script>
+</head>
+<body class="net-app">
+<main class="net-wrap">
+  <header class="net-head"><h1>ORBIT Internet</h1><span id="net-state" class="tag">…</span></header>
+  <p id="net-error" class="banner warn" role="status" hidden></p>
+
+  <section class="panel">
+    <div class="perm"><span><b>Mobile data</b><span id="mob-note" class="muted net-sub">Use the SIM card (4G stick) for internet.</span></span>
+      <button id="mob" class="switch" role="switch" aria-checked="false" aria-label="Mobile data"></button></div>
+    <ul class="list net-facts">
+      <li><span class="grow">4G stick</span><span id="modem" class="muted">…</span></li>
+      <li><span class="grow">Used this month</span><span id="usage" class="muted">…</span></li>
+      <li><span class="grow">Wi-Fi</span><span id="wifi" class="muted">…</span></li>
+    </ul>
+    <p class="muted">Off: the Pi only uses Wi-Fi or a network cable. On: mobile data is used first.</p>
+  </section>
+
+  <section class="panel">
+    <div class="perm"><span><b>Hotspot</b><span class="muted net-sub">Share the internet with your phone and laptop.</span></span>
+      <button id="hs" class="switch" role="switch" aria-checked="false" aria-label="Hotspot"></button></div>
+    <div class="field"><label class="label" for="ssid">Name</label><input id="ssid" maxlength="32" autocomplete="off"></div>
+    <div class="field"><label class="label" for="pass">Password</label><input id="pass" type="password" minlength="8" maxlength="63" autocomplete="new-password" placeholder="8 or more characters"></div>
+    <div class="row"><button id="save" class="btn primary">Save and turn on</button><button id="show" class="btn">Show password</button></div>
+    <p class="muted">While the hotspot is on, the Pi's Wi-Fi is used for the hotspot, so internet comes from mobile data or a network cable.</p>
+  </section>
+  <div id="toast" class="net-toast" role="status" hidden></div>
+</main>
+</body>
+</html>

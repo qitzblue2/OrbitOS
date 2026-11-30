@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=ORBIT
+Comment=Your personal AI
+Exec=/usr/local/bin/orbit-open
+Icon=/opt/orbit/web/icon.svg
+Categories=Utility;

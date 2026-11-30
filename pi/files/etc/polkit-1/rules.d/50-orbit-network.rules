@@ -1,0 +1,6 @@
+// Lets the ORBIT server (user orbitd) turn mobile data and the hotspot on and off (ORBIT Internet app).
+polkit.addRule(function (action, subject) {
+  if (subject.user === "orbitd" && (action.id.indexOf("org.freedesktop.NetworkManager.") === 0 || action.id.indexOf("org.freedesktop.ModemManager1.") === 0)) {
+    return polkit.Result.YES;
+  }
+});

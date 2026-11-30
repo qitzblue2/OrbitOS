@@ -57,7 +57,14 @@ if [ "$VARIANT" = desktop ]; then
   # A normal desktop: log in as "orbit" automatically, ORBIT runs in the background, apps in the menu.
   systemctl enable orbit.service orbit-companion.service
   usermod -aG orbitd orbit   # the ORBIT apps read the sign-in token
+  # Skip Raspberry Pi OS's first-start wizard (the "orbit" user already exists) and log in as orbit.
+  apt-get purge -y -qq piwiz >/dev/null 2>&1 || true
+  rm -f /etc/xdg/autostart/piwiz.desktop
+  id rpi-first-boot-wizard >/dev/null 2>&1 && userdel -r rpi-first-boot-wizard 2>/dev/null || true
+  SUDO_USER=orbit raspi-config nonint do_boot_behaviour B4 2>/dev/null || true   # desktop, automatic login
+  rm -f /etc/lightdm/lightdm.conf.d/*first-boot* 2>/dev/null || true
   if [ -f /etc/lightdm/lightdm.conf ]; then
+    sed -i 's/rpi-first-boot-wizard/orbit/g' /etc/lightdm/lightdm.conf
     sed -i 's/^#\?autologin-user=.*/autologin-user=orbit/' /etc/lightdm/lightdm.conf
     grep -q '^autologin-user=orbit' /etc/lightdm/lightdm.conf || sed -i '/^\[Seat:\*\]/a autologin-user=orbit' /etc/lightdm/lightdm.conf
   fi

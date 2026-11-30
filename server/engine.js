@@ -92,10 +92,15 @@ export class Engine {
         if (res) return this.finish(emit, res, started, said, second);
       }
     }
+    // Connected to Home Assistant: the AI answers with its Home Assistant tools, so it can act on anything in the home.
+    if (this.agent?.ha && this.brain.status().provider !== 'offline') {
+      try { return await this.runAgent({ said, sessionId, emit, started, mode: 'chat', fallbackOnError: true }); }
+      catch { /* model without tool support: plain answer below */ }
+    }
     return this.think({ text: stripWake(said) || said, sessionId, emit, started, spoken: source === 'voice' });
   }
 
-  async runAgent({ said, sessionId, emit, started, mode }) {
+  async runAgent({ said, sessionId, emit, started, mode, fallbackOnError = false }) {
     const ctrl = new AbortController();
     this.active.set(sessionId, ctrl);
     try {
@@ -108,6 +113,7 @@ export class Engine {
       emit('state', { state: 'idle' });
     } catch (e) {
       if (ctrl.signal.aborted) { emit('done', { text: 'Stopped.', ok: true, interrupted: true }); return; }
+      if (fallbackOnError) throw e;
       emit('error', { message: e.message });
       emit('done', { text: e.message, ok: false });
       emit('state', { state: 'error' });

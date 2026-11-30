@@ -6,7 +6,7 @@ import { createRemoteSpeech } from './remote-speech.js';
 
 const $ = (s) => document.querySelector(s);
 const token = new URLSearchParams(location.hash.split('?')[1] || location.hash.slice(1)).get('token') || '';
-const api = (method, path, body) => fetch(path, { method, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }).then((r) => r.json());
+const api = (method, path, body) => fetch(path.replace(/^\//, ''), { method, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }).then((r) => r.json());
 const core = new Core($('#orb'), { mini: true });
 let ws, voice, live = '', streamed = false, pendingApproval = null, cardTimer, idleTimer, settings = {};
 
@@ -64,7 +64,7 @@ async function setupLoop() {
 
 // ---- live connection and voice ----
 function connect() {
-  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/ui?token=${encodeURIComponent(token)}`);
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${location.pathname.replace(/[^/]*$/, '')}ws/ui?token=${encodeURIComponent(token)}`);
   ws.onmessage = (ev) => onEvent(JSON.parse(ev.data));
   ws.onclose = () => { remote.reset(); setState('error'); setTimeout(connect, 2000); };
   ws.onopen = async () => {
@@ -99,7 +99,7 @@ function onEvent(m) {
       voice.say(`I need your OK to ${m.summary.replace(/^Run:/, 'run').replace(/^Write/, 'write')}. Say approve or deny.`);
       break;
     case 'video': { // a generated video: play it on the projector, then fade back to the orb
-      const v = document.createElement('video'); v.src = `${m.url}?token=${encodeURIComponent(token)}`; v.autoplay = true; v.loop = true; v.muted = true; v.playsInline = true; v.className = 'proj-video';
+      const v = document.createElement('video'); v.src = `${m.url.replace(/^\//, '')}?token=${encodeURIComponent(token)}`; v.autoplay = true; v.loop = true; v.muted = true; v.playsInline = true; v.className = 'proj-video';
       showCard([v, el('p', 'say', m.prompt)], { seconds: 90 }); break;
     }
     case 'announce': { const t = `${m.from ? `From the ${m.from.toLowerCase()}: ` : ''}${m.text}`; caption(t); voice.say(t); setTimeout(() => caption(''), 15000); break; }

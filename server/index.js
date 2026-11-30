@@ -100,6 +100,8 @@ export function createOrbit(cfg = config) {
   const phones = new JsonStore(cfg.dataDir, 'phones', { phones: [], codes: [] });
   const hash = (t) => crypto.createHash('sha256').update(t).digest('hex');
   const phoneFor = (t) => { const h = hash(t); return phones.data.phones.find((p) => safeEq(p.tokenHash, h)); };
+  // Home Assistant's ingress proxy (only when ORBIT runs as a Home Assistant App).
+  const fromIngress = (req) => !!process.env.ORBIT_INGRESS && /^(::ffff:)?172\.30\.32\.2$/.test(req.socket.remoteAddress || '') && !!req.headers['x-ingress-path'];
   const isAdmin = (req, url) => {
     const t = (req.headers.authorization || '').replace(/^Bearer /, '') || url.searchParams.get('token') || '';
     if (!t) return false;
@@ -136,7 +138,7 @@ export function createOrbit(cfg = config) {
     'GET /api/overview': () => overview(),
     'POST /api/command': async (b) => {
       const events = [];
-      await engine.handle({ text: b.text, sessionId: b.sessionId || 'api', emit: (type, data) => events.push({ type, ...data }) });
+      await engine.handle({ text: b.text, sessionId: b.sessionId || 'api', source: b.source === 'voice' ? 'voice' : 'text', emit: (type, data) => events.push({ type, ...data }) });
       return { events, reply: events.filter((e) => e.type === 'done').map((e) => e.text).join(' ') };
     },
     'GET /api/memory': () => memory.list(),
@@ -278,6 +280,8 @@ export function createOrbit(cfg = config) {
         return json(res, r ? 200 : 401, r || { error: 'Invalid or expired pairing code' });
       }
       if (url.pathname === '/api/health') return json(res, 200, { ok: true });
+      // Opened from Home Assistant's sidebar (ingress): Home Assistant has signed the user in already.
+      if (url.pathname === '/api/ingress-session') return fromIngress(req) ? json(res, 200, { token: cfg.adminToken }) : json(res, 404, { error: 'Not found' });
       if (url.pathname === '/spotify' && req.method === 'GET') {
         let msg = 'Spotify is connected. You can close this page.';
         try { if (!url.searchParams.get('state') || url.searchParams.get('state') !== spotify.data.state) throw new Error('This sign-in link is old. Start again from ORBIT.'); await spotify.finish(`http://x${req.url}`); }

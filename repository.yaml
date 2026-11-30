@@ -1,0 +1,5 @@
+# Home Assistant App repository. In Home Assistant: Settings > Apps > App store > ⋮ > Repositories,
+# add https://github.com/qitzblue2/OrbitOS#OrbitAI
+name: ORBIT
+url: https://github.com/qitzblue2/OrbitOS
+maintainer: ORBIT

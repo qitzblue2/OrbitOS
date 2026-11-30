@@ -1,15 +1,31 @@
 // Smart-home hub. Adapters: Home Assistant (covers most ecosystems), Philips Hue, and a clearly-labelled simulator.
 export class HomeAssistant {
   constructor({ url, token }) { this.url = url.replace(/\/$/, ''); this.token = token; this.name = 'Home Assistant'; }
-  async call(path, body) {
+  async call(path, body, { timeout = 10000 } = {}) {
     const res = await fetch(`${this.url}/api/${path}`, {
       method: body ? 'POST' : 'GET',
       headers: { authorization: `Bearer ${this.token}`, 'content-type': 'application/json' },
       body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(timeout),
     });
-    if (!res.ok) throw new Error(`Home Assistant ${res.status}`);
-    return res.json();
+    if (!res.ok) { const t = await res.text().catch(() => ''); throw new Error(`Home Assistant ${res.status}${t ? `: ${t.slice(0, 200)}` : ''}`); }
+    const type = res.headers.get('content-type') || '';
+    return type.includes('json') ? res.json() : res.text();
+  }
+  // ---- used by the AI's Home Assistant tools ----
+  async services() { return this.call('services'); }
+  async state(entityId) { return this.call(`states/${encodeURIComponent(entityId)}`); }
+  async callService(domain, service, data = {}) { return this.call(`services/${encodeURIComponent(domain)}/${encodeURIComponent(service)}`, data, { timeout: 30000 }); }
+  async template(tpl) { return this.call('template', { template: tpl }); }
+  async history(entityId, hours = 24) {
+    const start = new Date(Date.now() - hours * 3600e3).toISOString();
+    return this.call(`history/period/${start}?filter_entity_id=${encodeURIComponent(entityId)}&minimal_response&no_attributes`);
+  }
+  async createAutomation(config) {
+    const id = `orbit_${Date.now().toString(36)}`;
+    await this.call(`config/automation/config/${id}`, { id, ...config });
+    await this.callService('automation', 'reload').catch(() => {});
+    return id;
   }
   async states() { return this.call('states'); }
   async lights({ on, brightness, area }) {

@@ -46,7 +46,7 @@ let core, mini;
 function getToken() { try { return localStorage.getItem('orbit.token') || ''; } catch { return ''; } }
 function setToken(t) { try { localStorage.setItem('orbit.token', t); } catch {} }
 async function api(method, path, body) {
-  const res = await fetch(path, { method, headers: { authorization: `Bearer ${S.token}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const res = await fetch(path.replace(/^\//, ''), { method, headers: { authorization: `Bearer ${S.token}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401) { showLogin('Your token was rejected.'); throw new Error('unauthorized'); }
   if (!res.ok) throw Object.assign(new Error(data.error || 'Request failed'), { code: data.code });
@@ -61,7 +61,7 @@ $('#login-form').addEventListener('submit', async (e) => {
     const ua = navigator.userAgent;
     const name = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android phone' : 'Browser';
     let r, j = {};
-    try { r = await fetch('/api/phone/pair', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: v, name }) }); j = await r.json().catch(() => ({})); }
+    try { r = await fetch('api/phone/pair', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: v, name }) }); j = await r.json().catch(() => ({})); }
     catch { $('#login-error').textContent = "Can't reach ORBIT. Check the phone is on the same Wi-Fi (or use the server's https address)."; return; }
     if (!r.ok) { $('#login-error').textContent = `${j.error || 'Pairing failed.'} Make sure the code came from ORBIT at ${location.host}.`; return; }
     S.token = j.token; setToken(S.token); start(); return;
@@ -72,7 +72,7 @@ $('#login-form').addEventListener('submit', async (e) => {
 
 // ---- realtime link ----
 function connect() {
-  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/ui?token=${encodeURIComponent(S.token)}`);
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${location.pathname.replace(/[^/]*$/, '')}ws/ui?token=${encodeURIComponent(S.token)}`);
   S.ws = ws;
   ws.onopen = () => { sendInfo(); $('#offline').hidden = true; $('#link-dot').className = 'dot on'; $('#link-text').textContent = 'Linked'; };
   ws.onclose = () => { remoteSpeech.reset(); $('#offline').hidden = false; $('#link-dot').className = 'dot off'; $('#link-text').textContent = 'Offline'; setState('error'); setTimeout(connect, 2000); };
@@ -714,7 +714,7 @@ function renderChat() {
   const msgs = S.chat.map((m) => {
     if (m.role === 'user') return h('div', { class: 'msg user' }, m.text);
     if (m.role === 'note') return h('div', { class: 'msg note' }, ...md(m.text));
-    if (m.role === 'video') return h('div', { class: 'msg orbit' }, h('video', { class: 'gen-video', src: `${m.url}?token=${encodeURIComponent(S.token)}`, controls: true, playsinline: true, loop: true, preload: 'metadata', 'aria-label': `Video: ${m.prompt}` }), h('div', { class: 'muted mono' }, `${m.prompt} · ${m.model}`));
+    if (m.role === 'video') return h('div', { class: 'msg orbit' }, h('video', { class: 'gen-video', src: `${m.url.replace(/^\//, '')}?token=${encodeURIComponent(S.token)}`, controls: true, playsinline: true, loop: true, preload: 'metadata', 'aria-label': `Video: ${m.prompt}` }), h('div', { class: 'muted mono' }, `${m.prompt} · ${m.model}`));
     if (m.role === 'tool') return h('details', { class: `tool-step ${m.status}` },
       h('summary', {}, h('span', { class: `tag ${m.status === 'ok' ? 'ok' : m.status === 'failed' ? 'bad' : ''}` }, m.status === 'running' ? '…' : m.status === 'ok' ? '✓' : '✕'), ' ', m.summary || m.name),
       m.output ? h('pre', { class: 'cmd' }, m.output) : null);
@@ -877,7 +877,12 @@ function start() {
   bedside.resume();
 }
 
-if ('serviceWorker' in navigator && !window.orbitNative && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && !window.orbitNative && !location.pathname.includes('hassio_ingress') && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) navigator.serviceWorker.register('sw.js').catch(() => {});
 S.token = new URLSearchParams(location.hash.split('?')[1] || '').get('token') || getToken();
-if (S.token) api('GET', '/api/overview').then(() => { setToken(S.token); start(); }).catch(() => {}); else showLogin();
+// Inside Home Assistant (its sidebar), Home Assistant has already signed you in: ask ORBIT for the session.
+const ingress = !S.token ? fetch('api/ingress-session').then((r) => (r.ok ? r.json() : null)).catch(() => null) : Promise.resolve(null);
+ingress.then((s) => {
+  if (s?.token) S.token = s.token;
+  if (S.token) api('GET', '/api/overview').then(() => { if (!s?.token) setToken(S.token); start(); }).catch(() => showLogin()); else showLogin();
+});
 speechSynthesis?.addEventListener?.('voiceschanged', () => { if (S.view === 'voice') render(); });

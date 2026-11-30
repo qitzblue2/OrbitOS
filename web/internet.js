@@ -2,7 +2,7 @@
 const $ = (s) => document.querySelector(s);
 const token = new URLSearchParams(location.hash.slice(1)).get('token') || (() => { try { return localStorage.getItem('orbit.token') || ''; } catch { return ''; } })();
 const api = async (method, path, body) => {
-  const r = await fetch(path, { method, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const r = await fetch(path.replace(/^\//, ''), { method, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `Error ${r.status}`); return j;
 };
 let toastTimer;

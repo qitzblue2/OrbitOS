@@ -1,0 +1,22 @@
+name: ORBIT
+version: "1.0.0"
+slug: orbit
+description: Your personal AI. Talks, remembers, and does everything in your home through Home Assistant.
+url: https://github.com/qitzblue2/OrbitOS
+arch:
+  - aarch64
+  - amd64
+init: false
+ingress: true
+ingress_port: 7777
+panel_icon: mdi:orbit
+panel_title: ORBIT
+homeassistant_api: true
+map:
+  - homeassistant_config:rw
+ports:
+  7777/tcp: 7777
+ports_description:
+  7777/tcp: ORBIT for phones, the ORBIT app and other screens (optional)
+options: {}
+schema: {}

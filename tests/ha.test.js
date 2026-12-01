@@ -82,5 +82,5 @@ test('the Home Assistant App files are complete', () => {
   const cfg = fs.readFileSync('orbit/config.yaml', 'utf8');
   assert.match(cfg, /ingress: true/); assert.match(cfg, /ingress_port: 7777/); assert.match(cfg, /homeassistant_api: true/);
   assert.equal(JSON.parse(fs.readFileSync('homeassistant/custom_components/orbit/manifest.json', 'utf8')).domain, 'orbit');
-  assert.ok(fs.statSync('orbit/run.sh').mode & 0o111, 'run.sh is executable');
+  if (process.platform !== 'win32') assert.ok(fs.statSync('orbit/run.sh').mode & 0o111, 'run.sh is executable'); // Windows has no such permission
 });

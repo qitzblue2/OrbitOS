@@ -37,7 +37,9 @@ jobs:
       - name: Test
         run: npm test
       - name: Build installer
-        run: npx electron-builder ${{ matrix.target }} --publish never
+        shell: bash
+        # Retries once: the builder downloads its packaging tools from GitHub, which occasionally fails.
+        run: npx electron-builder ${{ matrix.target }} --publish never || { echo "Retrying in 30 s…"; sleep 30; npx electron-builder ${{ matrix.target }} --publish never; }
         env:
           # Unsigned builds. Add signing certificates as secrets to remove OS warnings.
           CSC_IDENTITY_AUTO_DISCOVERY: false

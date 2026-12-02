@@ -1,5 +1,7 @@
 name: ORBIT
-version: "1.0.0"
+version: "1.0.1"
+# Ready-made image built by GitHub Actions; Home Assistant downloads it instead of building on the Pi.
+image: ghcr.io/qitzblue2/orbit-{arch}
 slug: orbit
 description: Your personal AI. Talks, remembers, and does everything in your home through Home Assistant.
 url: https://github.com/qitzblue2/OrbitOS

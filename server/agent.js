@@ -193,7 +193,7 @@ export class Agent {
     return r.message || 'Done.';
   }
 
-  async run({ text, sessionId, emit, mode = 'chat', signal }) {
+  async run({ text, sessionId, emit, mode = 'chat', signal, tier = 'reasoning' }) {
     const device = this.devices.resolve(null);
     const dev = device && this.devices.get(device.id);
     const history = this.sessions.get(sessionId) || [];
@@ -204,7 +204,7 @@ export class Agent {
       if (signal?.aborted) break;
       emit('state', { state: 'processing' });
       const toolset = this.tools();
-      const r = await this.brain.step({ system: sys, messages: history.slice(-60), tools: toolset.map(({ name, description, parameters }) => ({ name, description, parameters })), tier: 'reasoning', signal });
+      const r = await this.brain.step({ system: sys, messages: history.slice(-60), tools: toolset.map(({ name, description, parameters }) => ({ name, description, parameters })), tier, signal });
       history.push({ role: 'assistant', content: r.text, toolCalls: r.toolCalls });
       if (r.text && r.toolCalls.length) emit('agent-note', { text: r.text });
       if (!r.toolCalls.length) { final = r.text || 'Done.'; break; }

@@ -94,17 +94,19 @@ export class Engine {
     }
     // Connected to Home Assistant: the AI answers with its Home Assistant tools, so it can act on anything in the home.
     if (this.agent?.ha && this.brain.status().provider !== 'offline') {
-      try { return await this.runAgent({ said, sessionId, emit, started, mode: 'chat', fallbackOnError: true }); }
+      // Everyday home commands and questions use the fast model; bigger jobs keep the deep one.
+      const tier = AGENTY.test(said) || said.length > 220 ? 'reasoning' : 'fast';
+      try { return await this.runAgent({ said, sessionId, emit, started, mode: 'chat', fallbackOnError: true, tier }); }
       catch { /* model without tool support: plain answer below */ }
     }
     return this.think({ text: stripWake(said) || said, sessionId, emit, started, spoken: source === 'voice' });
   }
 
-  async runAgent({ said, sessionId, emit, started, mode, fallbackOnError = false }) {
+  async runAgent({ said, sessionId, emit, started, mode, fallbackOnError = false, tier = 'reasoning' }) {
     const ctrl = new AbortController();
     this.active.set(sessionId, ctrl);
     try {
-      const text = await this.agent.run({ text: stripWake(said) || said, sessionId, emit, mode, signal: ctrl.signal });
+      const text = await this.agent.run({ text: stripWake(said) || said, sessionId, emit, mode, signal: ctrl.signal, tier });
       emit('delta', { text });
       const ms = Math.round(performance.now() - started);
       this.recent.unshift({ at: new Date().toISOString(), said, reply: text.slice(0, 200), ok: true, ms, kind: mode === 'code' ? 'code' : 'agent' });

@@ -20,7 +20,7 @@ export class Engine {
     this.recent = [];           // recent commands for the dashboard
   }
 
-  persona() { return { userName: this.settings.data.userName, tone: this.settings.data.tone, customInstructions: this.settings.data.customInstructions, quiet: this.quiet() }; }
+  persona() { return { userName: this.settings.data.userName, tone: this.settings.data.tone, customInstructions: this.settings.data.customInstructions, quiet: this.quiet(), globalNotes: this.globalMemory?.text() || '' }; }
   quiet(now = new Date()) { return isQuiet(this.settings.data.quietHours, now); }
   // Optional extras wired in by the server: spotify, voiceId, rooms() -> [names], announce(room, text, from), project(md, seconds)
   get x() { return this.extras || {}; }
@@ -111,6 +111,7 @@ export class Engine {
       const ms = Math.round(performance.now() - started);
       this.recent.unshift({ at: new Date().toISOString(), said, reply: text.slice(0, 200), ok: true, ms, kind: mode === 'code' ? 'code' : 'agent' });
       this.recent.length = Math.min(this.recent.length, 30);
+      this.globalMemory?.add(stripWake(said) || said, text);
       emit('done', { text, ok: true, ms, route: mode === 'code' ? 'code' : 'agent' });
       emit('state', { state: 'idle' });
     } catch (e) {
@@ -127,6 +128,7 @@ export class Engine {
   // Instant local answers are part of the conversation too, so follow-ups ("and times 2?") make sense.
   remember(sessionId, said, reply) {
     if (!sessionId || !reply) return;
+    this.globalMemory?.add(said, reply);
     try { this.memory.pushTurn(sessionId, 'user', said); this.memory.pushTurn(sessionId, 'assistant', reply); } catch {}
     const h = this.agent?.sessions; if (!h) return;
     const list = h.get(sessionId) || [];
@@ -377,6 +379,7 @@ export class Engine {
       const ms = Math.round(performance.now() - started);
       this.recent.unshift({ at: new Date().toISOString(), said: text, reply: full.slice(0, 200), ok: true, ms, kind: `ai:${meta?.tier}` });
       this.recent.length = Math.min(this.recent.length, 30);
+      this.globalMemory?.add(text, full);
       emit('done', { text: full, ok: true, ms, route: meta?.tier, model: meta?.model });
       emit('state', { state: 'idle' });
     } catch (e) {

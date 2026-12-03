@@ -24,6 +24,7 @@ import { VoiceId, ENROLL_COUNT } from './voiceid.js';
 import { weather, geocode, hostHealth } from './features.js';
 import { VideoMaker } from './video.js';
 import { Network } from './network.js';
+import { GlobalMemory } from './globalmemory.js';
 
 // Checks a video key without making (and paying for) a video.
 async function testVideoKey(provider, key) {
@@ -53,6 +54,15 @@ export function createOrbit(cfg = config) {
   const home = createHome(cfg);
   const automations = new Automations(cfg.dataDir);
   const engine = new Engine({ brain, memory, devices, home, automations, audit, settings });
+  // Global memory: compact notes from every conversation, condensed by the fast model.
+  engine.globalMemory = new GlobalMemory(cfg.dataDir, {
+    summarize: async (system, text) => {
+      if (brain.status().provider === 'offline') return null;
+      let out = '';
+      for await (const part of brain.answer({ text, system, tier: 'fast', maxTokens: 700 })) if (part.delta) out += part.delta;
+      return out.trim();
+    },
+  });
   engine.agent = new Agent({ engine, brain, memory, devices, audit, settings });
   engine.agent.broadcast = (type, data) => broadcast(type, data);
   const spotify = new Spotify(cfg.dataDir);
@@ -142,6 +152,10 @@ export function createOrbit(cfg = config) {
       return { events, reply: events.filter((e) => e.type === 'done').map((e) => e.text).join(' ') };
     },
     'GET /api/memory': () => memory.list(),
+    'GET /api/memory/global': () => ({ notes: engine.globalMemory.data.notes, pending: engine.globalMemory.data.inbox.length, compactedAt: engine.globalMemory.data.compactedAt }),
+    'POST /api/memory/global/compact': async () => ({ notes: await engine.globalMemory.compact() }),
+    'PATCH /api/memory/global': (b) => ({ notes: engine.globalMemory.setNotes(b.notes) }),
+    'DELETE /api/memory/global': () => { engine.globalMemory.clear(); audit.write({ kind: 'security', action: 'global memory cleared' }); return { ok: true }; },
     'POST /api/memory': (b) => memory.add(b),
     'PATCH /api/memory/:id': (b, id) => memory.update(id, b),
     'DELETE /api/memory/:id': (b, id) => ({ ok: memory.remove(id) }),

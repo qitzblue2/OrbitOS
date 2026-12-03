@@ -201,7 +201,8 @@ export class Agent {
     // Long-term memory: facts ORBIT saved about the user that relate to this request (and always the most recent few).
     let mem = [];
     try { mem = [...new Map([...this.memory.recall(text, 8), ...(this.memory.list?.() || []).slice(0, 6)].map((m) => [m.id, m])).values()]; } catch {}
-    const sys = [this.system({ mode, platform: dev?.platform }), mem.length ? `What you remember about the user (use it naturally):\n${mem.map((m) => `- ${m.text}`).join('\n')}` : ''].filter(Boolean).join('\n\n');
+    const sys = [this.system({ mode, platform: dev?.platform }), mem.length ? `What you remember about the user (use it naturally):\n${mem.map((m) => `- ${m.text}`).join('\n')}` : '',
+      this.engine.globalMemory?.text() ? `Your notes from all past conversations (compact; use them naturally, never recite them):\n${this.engine.globalMemory.text()}` : ''].filter(Boolean).join('\n\n');
     let final = '';
     for (let step = 0; step < 30; step++) {
       if (signal?.aborted) break;

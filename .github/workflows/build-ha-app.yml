@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write   # to publish the new version number after the images exist
   packages: write
 
 jobs:
@@ -31,9 +31,9 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-      - name: Version from orbit/config.yaml
+      - name: Version to build (orbit/VERSION)
         id: v
-        run: echo "version=$(sed -n 's/^version:[[:space:]]*"\{0,1\}\([^"]*\)"\{0,1\}/\1/p' orbit/config.yaml | head -1)" >> "$GITHUB_OUTPUT"
+        run: echo "version=$(tr -d '[:space:]' < orbit/VERSION)" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
@@ -55,3 +55,23 @@ jobs:
             ghcr.io/qitzblue2/orbit-${{ matrix.arch }}:${{ steps.v.outputs.version }}
             ghcr.io/qitzblue2/orbit-${{ matrix.arch }}:latest
           labels: org.opencontainers.image.source=https://github.com/qitzblue2/OrbitOS
+
+  # Only after both images are published: tell Home Assistant about the new version,
+  # so it never offers an update that can't be downloaded yet.
+  publish-version:
+    needs: image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - name: Set the App version in orbit/config.yaml
+        run: |
+          V=$(tr -d '[:space:]' < orbit/VERSION)
+          sed -i "s/^version:.*/version: \"$V\"/" orbit/config.yaml
+          if git diff --quiet; then echo "Already at $V"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "ORBIT Home Assistant App $V is ready [skip ci]"
+          git pull --rebase origin ${{ github.ref_name }}
+          git push origin HEAD:${{ github.ref_name }}

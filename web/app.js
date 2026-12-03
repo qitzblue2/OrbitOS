@@ -507,7 +507,19 @@ const VIEWS = {
       try { await api('POST', '/api/memory', { text: text.value, kind: kind.value, allowSensitive }); text.value = ''; refresh(); }
       catch (e) { if (e.code === 'SENSITIVE') toast('This looks sensitive. Store it anyway?', 'warn', [h('button', { class: 'btn small primary', onclick: () => add(true) }, 'Store it'), h('button', { class: 'btn small' }, 'Cancel')]); else toast(e.message, 'bad'); }
     };
+    // Global memory: compact notes ORBIT keeps from every conversation, on every device.
+    const notes = h('textarea', { id: 'g-notes', rows: '8', 'aria-label': 'Global memory notes', placeholder: 'Empty so far. ORBIT adds notes as you talk.' });
+    const gInfo = h('span', { class: 'muted' });
+    const loadGlobal = () => api('GET', '/api/memory/global').then((g) => { notes.value = g.notes || ''; gInfo.textContent = `${(g.notes || '').length} characters${g.pending ? ` · ${g.pending} new conversation${g.pending > 1 ? 's' : ''} not merged yet` : ''}`; }).catch(() => {});
+    loadGlobal();
+    const globalPanel = panel('Global memory (all conversations)',
+      h('p', { class: 'muted' }, 'ORBIT keeps short notes from every conversation on every device, squeezed into as few words as possible, and uses them in every answer. You can edit them.'),
+      notes, h('div', { class: 'row' }, gInfo,
+        h('button', { class: 'btn small', onclick: async () => { await api('PATCH', '/api/memory/global', { notes: notes.value }); toast('Saved.'); loadGlobal(); } }, 'Save'),
+        h('button', { class: 'btn small', onclick: async () => { toast('Merging…'); await api('POST', '/api/memory/global/compact'); loadGlobal(); toast('Merged.'); } }, 'Merge now'),
+        h('button', { class: 'btn small danger', onclick: async () => { if (confirm('Clear the global memory?')) { await api('DELETE', '/api/memory/global'); loadGlobal(); } } }, 'Clear')));
     return h('div', { class: 'stack' },
+      globalPanel,
       panel('Add a memory', h('div', { class: 'row' }, h('div', { class: 'field grow' }, h('label', { class: 'label', for: 'm-text' }, 'What should ORBIT remember?'), text), h('div', { class: 'field' }, h('label', { class: 'label', for: 'm-kind' }, 'Type'), kind), h('button', { class: 'btn primary', onclick: () => add() }, 'Remember'))),
       panel(`Permanent memories (${o.memoryCount})`, list,
         h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Conversation context is temporary and is never written to disk.'), h('button', { class: 'btn small danger', onclick: async () => { if (confirm('Delete every memory?')) { await api('DELETE', '/api/memory'); refresh(); } } }, 'Clear all'))));

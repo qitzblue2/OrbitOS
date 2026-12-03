@@ -6,7 +6,7 @@ import { PROVIDERS, SUGGESTED, NOT_CHAT, isChat, pickModel, TIER_PICKS } from '.
 import { complete } from './tools.js';
 
 
-export function personaPrompt({ userName, tone = 'composed', memories = [], devices = [], customInstructions = '', quiet = false, spoken = false }) {
+export function personaPrompt({ userName, tone = 'composed', memories = [], devices = [], customInstructions = '', quiet = false, spoken = false, globalNotes = '' }) {
   return [
     `You are ORBIT, ${userName ? `${userName}'s` : 'the user\'s'} personal AI system. You run their devices, home and information.`,
     'Personality: highly intelligent, calm, composed, professional and confident; polite and occasionally dryly witty. Never verbose.',
@@ -16,6 +16,7 @@ export function personaPrompt({ userName, tone = 'composed', memories = [], devi
     'Your replies are usually spoken aloud: lead with the answer, keep it to one to three short sentences unless asked for detail, no markdown in short replies.',
     'Accuracy beats speed. If you are not sure, say so plainly. Never invent facts, sources, or results.',
     'Never claim a device action happened; actions are executed and confirmed by the system, not by you.',
+    globalNotes ? `Your notes from all past conversations (compact; use them naturally, never recite them):\n${globalNotes}` : '',
     memories.length ? `Relevant things you remember about the user:\n${memories.map((m) => `- (${m.kind}) ${m.text}`).join('\n')}` : '',
     customInstructions ? `The user's own instructions (follow them):\n${customInstructions}` : '',
     devices.length ? `Connected devices: ${devices.map((d) => `${d.name} (${d.platform}${d.online ? ', online' : ', offline'})`).join('; ')}.` : '',

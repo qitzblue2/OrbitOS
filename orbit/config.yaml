@@ -1,5 +1,5 @@
 name: ORBIT
-version: "1.0.3"
+version: "1.0.4"
 # Ready-made image built by GitHub Actions; Home Assistant downloads it instead of building on the Pi.
 image: ghcr.io/qitzblue2/orbit-{arch}
 slug: orbit

@@ -94,7 +94,8 @@ export function parseIntent(raw, now = new Date()) {
   if (/^what(?:'s| is) (?:the |today's )?date|^what day is (?:it|today)/.test(t))
     return { type: 'local', answer: `It's ${now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}.` };
 
-  { const ans = spokenMath(t); if (ans != null) return { type: 'local', answer: `${ans}.`, math: true }; }
+  // "That's 66,699,228." (never a bare "66699228." which chat windows show as a numbered list "1.")
+  { const ans = spokenMath(t); if (ans != null) return { type: 'local', answer: `That's ${Number(ans).toLocaleString('en-US', { maximumFractionDigits: 6 })}.`, math: true, value: ans }; }
 
   // Memory
   if ((m = t.match(/^remember (?:that )?(.+)$/))) return { type: 'memory.add', text: text.slice(text.toLowerCase().indexOf(m[1])) };

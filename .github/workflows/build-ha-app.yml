@@ -8,6 +8,11 @@ on:
     branches: [OrbitAI]
     paths: ['orbit/**', 'server/**', 'web/**', 'homeassistant/**', 'package*.json', '.github/workflows/build-ha-app.yml']
 
+# A newer push cancels an older build still running, so the newest code always wins the version tag.
+concurrency:
+  group: ha-app-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
   packages: write

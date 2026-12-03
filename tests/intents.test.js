@@ -67,9 +67,9 @@ test('more ways to ask for computer status', () => {
 
 test('spoken maths is answered locally', async () => {
   const { parseIntent, spokenMath } = await import('../server/intents.js');
-  assert.equal(parseIntent('hey orbit what is one plus one').answer, '2.');
-  assert.equal(parseIntent('what is 2 plus 3 times 4').answer, '14.');
-  assert.equal(parseIntent('how much is fifteen percent of eighty').answer, '12.');
+  assert.equal(parseIntent('hey orbit what is one plus one').value, '2');
+  assert.equal(parseIntent('what is 2 plus 3 times 4').value, '14');
+  assert.equal(parseIntent('how much is fifteen percent of eighty').value, '12');
   assert.equal(spokenMath('square root of 81'), '9');
   assert.equal(parseIntent('what is the capital of france'), null);
   assert.equal(parseIntent('turn off the lights and the tv')?.math, undefined);
@@ -87,4 +87,10 @@ test('a provider without a default model never gets an empty model', async () =>
   b.modelCache = new Map();
   assert.ok(b.resolveModel('nanogpt_sub', 'fast', ''), 'fast tier has a model');
   assert.ok(b.resolveModel('nanogpt_sub', 'reasoning', ''), 'reasoning tier has a model');
+});
+
+test('maths answers never look like a numbered list, and are part of the conversation', async () => {
+  const r = parseIntent('Whats 537897 X 124');
+  assert.equal(r.answer, "That's 66,699,228.");
+  assert.doesNotMatch(r.answer, /^\d+\.$/);
 });

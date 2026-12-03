@@ -66,8 +66,8 @@ export class Engine {
     const conf = this.confirms.get(sessionId);
     if (conf && conf.expiresAt > Date.now()) {
       const bare = stripWake(said);
-      if (YES.test(bare)) { this.confirms.delete(sessionId); return this.finish(emit, await this.execute(conf.intent, { sessionId, emit, confirmed: true, voiceOk: conf.voiceOk }), started, said); }
-      if (NO.test(bare)) { this.confirms.delete(sessionId); return this.finish(emit, { ok: true, say: 'Cancelled.' }, started, said); }
+      if (YES.test(bare)) { this.confirms.delete(sessionId); return this.finish(emit, await this.execute(conf.intent, { sessionId, emit, confirmed: true, voiceOk: conf.voiceOk }), started, said, undefined, sessionId); }
+      if (NO.test(bare)) { this.confirms.delete(sessionId); return this.finish(emit, { ok: true, say: 'Cancelled.' }, started, said, undefined, sessionId); }
     }
     this.confirms.delete(sessionId);
 
@@ -79,7 +79,7 @@ export class Engine {
     if (intent) {
       const res = await this.execute(intent, { sessionId, emit, utterance: said, voiceOk });
       if (res?.handled) return;
-      if (res) return this.finish(emit, res, started, said, intent);
+      if (res) return this.finish(emit, res, started, said, intent, sessionId);
     }
     // Sounds like an action but wasn't phrased as one: let the fast model map it to a command.
     if (ACTIONY.test(said)) {
@@ -89,7 +89,7 @@ export class Engine {
         emit('routed', { from: said, to: routed });
         const res = await this.execute(second, { sessionId, emit, utterance: said, voiceOk });
         if (res?.handled) return;
-        if (res) return this.finish(emit, res, started, said, second);
+        if (res) return this.finish(emit, res, started, said, second, sessionId);
       }
     }
     // Connected to Home Assistant: the AI answers with its Home Assistant tools, so it can act on anything in the home.
@@ -124,7 +124,18 @@ export class Engine {
 
   cancel(sessionId) { const c = this.active.get(sessionId); if (c) { c.abort(); this.active.delete(sessionId); } }
 
-  finish(emit, res, started, said, intent) {
+  // Instant local answers are part of the conversation too, so follow-ups ("and times 2?") make sense.
+  remember(sessionId, said, reply) {
+    if (!sessionId || !reply) return;
+    try { this.memory.pushTurn(sessionId, 'user', said); this.memory.pushTurn(sessionId, 'assistant', reply); } catch {}
+    const h = this.agent?.sessions; if (!h) return;
+    const list = h.get(sessionId) || [];
+    list.push({ role: 'user', content: said }, { role: 'assistant', content: reply, toolCalls: [] });
+    h.set(sessionId, list.slice(-80));
+  }
+
+  finish(emit, res, started, said, intent, sessionId) {
+    if (res.say) this.remember(sessionId, stripWake(said) || said, res.say);
     const ms = Math.round(performance.now() - started);
     const entry = { at: new Date().toISOString(), said, reply: res.say, ok: res.ok !== false, ms, kind: intent?.type || 'ai' };
     this.recent.unshift(entry); this.recent.length = Math.min(this.recent.length, 30);

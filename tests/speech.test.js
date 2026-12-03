@@ -117,13 +117,13 @@ test('fast, slow and paused speech are understood (second-pass model)', { skip: 
   let got = []; sp.on('utterance', (t) => got.push(t));
   const run = (parts) => { got = []; const a = Float32Array.from([...z(0.8), ...say('Hey Orbit.', 'alan', 1), ...z(0.25), ...parts, ...z(2.8)]); for (let i = 0; i < a.length; i += 1600) sp.accept(a.subarray(i, i + 1600)); return got[0] || ''; };
   // What matters is the answer: the heard sentence must still reach "2" (exact wording can vary by CPU).
-  const answer = async (heard) => (await import('../server/intents.js')).parseIntent(heard)?.answer;
+  const answer = async (heard) => (await import('../server/intents.js')).parseIntent(heard)?.value;
   // Speech recognition is never perfect, so require at least 4 of these 5 to reach the right answer.
   return (async () => {
     const heard = [];
     for (const v of ['alan', 'lessac']) for (const speed of [0.7, 1.6]) heard.push(run(say('What is one plus one?', v, speed)));
     heard.push(run([...say('What is one plus', 'alan', 0.8), ...z(1.3), ...say('one?', 'alan', 0.8)])); // a pause mid-sentence
-    const right = (await Promise.all(heard.map(answer))).filter((a) => a === '2.').length;
+    const right = (await Promise.all(heard.map(answer))).filter((a) => a === '2').length;
     assert.ok(right >= 4, `only ${right}/5 understood: ${JSON.stringify(heard)}`);
   })();
 });

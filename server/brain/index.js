@@ -71,6 +71,7 @@ export class Brain {
     const errors = [];
     for (const { key, model: wanted } of candidates) {
       const provider = PROVIDERS[key.provider];
+      await this.ensureModels(key.provider, wanted);
       const model = this.resolveModel(key.provider, tier, wanted);
       let started = false;
       try {
@@ -104,10 +105,15 @@ export class Brain {
     const ids = live?.value.source === 'live' ? live.value.models : null;
     const chosen = this.keyring.data.routes[tier].provider === provider && this.keyring.data.routes[tier].model;
     const picks = TIER_PICKS[provider]?.[tier] || [];
-    if (!ids || (wanted && ids.includes(wanted))) return wanted || pickModel(tier, ids || [], SUGGESTED[provider] || [], picks);
+    // Never send an empty model (some providers, e.g. NanoGPT subscription, have no fixed default):
+    // fall back to the known good picks, then the suggested list.
+    const fallback = picks[0] || (SUGGESTED[provider] || [])[0] || PROVIDERS[provider]?.models?.fast || '';
+    if (!ids || (wanted && ids.includes(wanted))) return wanted || pickModel(tier, ids || [], SUGGESTED[provider] || [], picks) || fallback;
     if (chosen && chosen === wanted) return wanted;
-    return pickModel(tier, ids, SUGGESTED[provider] || [], picks) || wanted;
+    return pickModel(tier, ids, SUGGESTED[provider] || [], picks) || wanted || fallback;
   }
+  // Loads the provider's model list first when no model is set and it isn't known yet.
+  async ensureModels(provider, wanted) { if (!wanted && !this.modelCache?.get(provider)) await this.models().catch(() => {}); }
   // Fetch model lists in the background so the first answer already uses accurate models.
   warmModels() { this.modelCache?.clear(); return this.models().catch(() => {}); }
 
@@ -160,6 +166,7 @@ export class Brain {
     const errors = [];
     for (const { key, model: wanted } of this.keyring.candidates(tier)) {
       const p = PROVIDERS[key.provider];
+      await this.ensureModels(key.provider, wanted);
       const model = this.resolveModel(key.provider, tier, wanted);
       try {
         const r = await complete({ kind: p.kind, apiKey: this.keyring.secretOf(key), baseUrl: key.baseUrl || p.baseUrl, model, system, messages, tools, signal });
@@ -200,7 +207,9 @@ export class Brain {
   async test(key) {
     const t0 = performance.now();
     let out = '';
-    const model = this.keyring.data.routes.fast.provider === key.provider && this.keyring.data.routes.fast.model ? this.keyring.data.routes.fast.model : PROVIDERS[key.provider].models.fast;
+    const chosen = this.keyring.data.routes.fast.provider === key.provider && this.keyring.data.routes.fast.model ? this.keyring.data.routes.fast.model : PROVIDERS[key.provider].models.fast;
+    await this.ensureModels(key.provider, chosen);
+    const model = this.resolveModel(key.provider, 'fast', chosen);
     for await (const d of this.client(key).stream({ model, system: 'Reply with the single word OK.', messages: [{ role: 'user', content: 'ping' }], maxTokens: 1500, signal: AbortSignal.timeout(45000) })) if (typeof d === 'string') out += d;
     return { ok: true, ms: Math.round(performance.now() - t0), model, reply: out.trim().slice(0, 40) };
   }

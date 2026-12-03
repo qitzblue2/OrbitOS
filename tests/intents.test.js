@@ -80,3 +80,11 @@ test('"turn on the lights" is a light command, not a device called "the lights"'
   assert.equal(parseIntent('turn on mobile data').type, 'net.mobile');
   assert.equal(parseIntent('start the hotspot').on, true);
 });
+
+test('a provider without a default model never gets an empty model', async () => {
+  const { Brain } = await import('../server/brain/index.js');
+  const b = new Brain({}, { data: { keys: [], routes: { fast: { provider: 'nanogpt_sub', model: '' }, reasoning: { provider: 'nanogpt_sub', model: '' } } } });
+  b.modelCache = new Map();
+  assert.ok(b.resolveModel('nanogpt_sub', 'fast', ''), 'fast tier has a model');
+  assert.ok(b.resolveModel('nanogpt_sub', 'reasoning', ''), 'reasoning tier has a model');
+});
